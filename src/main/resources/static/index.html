@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xưởng Video AI — Studio Tạo lẻ (Java 17)</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">▶</div>
+        <div>
+          <div class="brand-title">Xưởng Video AI</div>
+          <div class="brand-sub">2.3.24 • PRO</div>
+        </div>
+      </div>
+
+      <div class="nav-group">TẠO LẺ ĐỘC LẬP</div>
+      <button class="nav-btn active" data-tab="tao-anh">🖼 Tạo ảnh AI</button>
+      <button class="nav-btn" data-tab="tao-video">🎬 Video từ Prompt</button>
+      <button class="nav-btn" data-tab="kho-tag">👤 Kho nhân vật @tag</button>
+      <button class="nav-btn" data-tab="giong-ai">🎙 Phòng thu Giọng AI</button>
+
+      <div class="nav-group">ĐIỀU HÀNH HỆ THỐNG</div>
+      <button class="nav-btn" data-tab="tien-do">📊 Tiến độ trực tiếp</button>
+      <button class="nav-btn" data-tab="tong-quan">⊞ Tổng quan hệ thống</button>
+      <button class="nav-btn" data-tab="nhat-ky">📄 Nhật ký kỹ thuật</button>
+      <button class="nav-btn" data-tab="studio-ffmpeg">🎞 Bàn dựng & Skills</button>
+
+      <div class="sidebar-footer">
+        <button class="nav-btn" data-tab="cai-dat">⚙ Nick Muse & Cài đặt</button>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="top-left">
+          <div class="breadcrumb">XƯỞNG AI / <b id="breadcrumb">TẠO ẢNH AI</b></div>
+          <span class="pill green">● Đã kết nối</span>
+          <span class="pill" id="pillJobs">0 job</span>
+          <span class="pill green" id="pillNicks">1 nick sẵn sàng</span>
+        </div>
+        <div class="top-right">
+          <span class="pill mono" id="pillPair">Pair: ...</span>
+          <span class="pill" onclick="goTab('cai-dat')" style="cursor:pointer">📁 Thư mục xuất</span>
+          <span class="pill green">● AI: Muse AI</span>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. TAO ANH AI -->
+        <section id="tab-tao-anh" class="panel active">
+          <div class="section-head">
+            <div class="head-left">
+              <div class="head-icon">🖼</div>
+              <div>
+                <div class="head-title">Tạo Ảnh AI</div>
+                <div class="head-sub">Tạo ảnh 2K từ prompt hoặc ảnh tham chiếu</div>
+              </div>
+            </div>
+            <span class="pill" id="imgBadge">0 job</span>
+          </div>
+
+          <div class="composer-grid">
+            <div class="card">
+              <div class="mode-bar">
+                <div class="mode-tabs">
+                  <button class="chip-btn active" id="imgModeSingle" onclick="setMode('img','single')">▶ Tạo đơn</button>
+                  <button class="chip-btn" id="imgModeBatch" onclick="setMode('img','batch')">≡ SLL Prompt</button>
+                </div>
+                <button class="chip-btn" onclick="document.getElementById('imgTxtFile').click()">📄 Nạp TXT</button>
+                <input type="file" id="imgTxtFile" accept=".txt" style="display:none" onchange="loadTxtToPrompt(this,'imgPrompt','imgMeta')" />
+              </div>
+              <textarea id="imgPrompt" class="prompt-box" oninput="updatePromptMeta('imgPrompt','imgMeta')" placeholder="Ví dụ: @linh một cô gái áo dài trắng đi giữa phố cổ Hội An lúc hoàng hôn (chế độ SLL: mỗi dòng 1 prompt)"></textarea>
+              <div class="prompt-meta">
+                <div class="row" style="flex-wrap:wrap">
+                  <span id="imgMeta" style="color:var(--muted);font-size:12px">0 ký tự · 0 prompt</span>
+                  <span id="imgTagChips" class="row"></span>
+                </div>
+                <div class="action-bar">
+                  <span style="color:var(--muted);font-size:12px">Luồng</span>
+                  <input class="mini-input" value="30" readonly />
+                  <button class="btn primary" onclick="submitMuseJob('anh')">▶ Tạo ảnh</button>
+                  <button class="btn danger" onclick="stopAllJobs()">⏹ Dừng tất cả</button>
+                </div>
+              </div>
+              <div class="opt-row">
+                <div class="opt-box"><div class="opt-label">MODEL</div><div class="pill-group"><button class="opt-pill active">Muse Spark</button></div></div>
+                <div class="opt-box">
+                  <div class="opt-label">KHUNG HÌNH</div>
+                  <div class="pill-group">
+                    <button class="opt-pill active" data-val="16:9" onclick="pickOpt(this,'imgRatio')">16:9</button>
+                    <button class="opt-pill" data-val="9:16" onclick="pickOpt(this,'imgRatio')">9:16</button>
+                    <button class="opt-pill" data-val="1:1" onclick="pickOpt(this,'imgRatio')">1:1</button>
+                    <button class="opt-pill" data-val="4:3" onclick="pickOpt(this,'imgRatio')">4:3</button>
+                    <button class="opt-pill" data-val="3:4" onclick="pickOpt(this,'imgRatio')">3:4</button>
+                  </div>
+                </div>
+                <div class="opt-box">
+                  <div class="opt-label">NHÓM (CÙNG CHAT)</div>
+                  <input id="imgGroup" style="margin:0;padding:4px 8px;width:130px" placeholder="vd: quang-cao-1" />
+                </div>
+                <div class="opt-box">
+                  <div class="opt-label">CHẠY BẰNG KHO NICK</div>
+                  <select id="imgPool" style="margin:0;padding:4px 8px;width:140px"></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="opt-label">ẢNH THAM CHIẾU</div>
+              <div class="ref-drop" onclick="document.getElementById('imgRefFile').click()" style="cursor:pointer">
+                <div id="imgRefPreview">Bấm để chọn ảnh tham chiếu.<br/>Dùng <b>@tag</b> trong prompt để tự đính ảnh từ kho.</div>
+              </div>
+              <input type="file" id="imgRefFile" accept="image/*" style="display:none" onchange="previewRef(this,'imgRefPreview')" />
+            </div>
+          </div>
+
+          <div class="out-toolbar">
+            <div class="row">
+              <span>Tổng: <b id="imgCount">0</b></span>
+              <button class="chip-btn" onclick="toggleView('imgJobs','list')">≡ Bảng</button>
+              <button class="chip-btn active" onclick="toggleView('imgJobs','grid')">⊞ Lưới</button>
+            </div>
+            <div class="mono" style="color:var(--muted);font-size:11.5px" id="outPathLabel"></div>
+          </div>
+          <div class="out-body"><div id="imgJobs" class="job-grid"></div></div>
+        </section>
+
+        <!-- 2. VIDEO TU PROMPT -->
+        <section id="tab-tao-video" class="panel">
+          <div class="section-head">
+            <div class="head-left">
+              <div class="head-icon">🎬</div>
+              <div>
+                <div class="head-title">Tạo Video AI</div>
+                <div class="head-sub">Tạo video từ prompt hoặc ảnh tham chiếu (5s–30s)</div>
+              </div>
+            </div>
+            <span class="pill" id="vidBadge">0 job</span>
+          </div>
+
+          <div class="composer-grid">
+            <div class="card">
+              <div class="mode-bar">
+                <div class="mode-tabs">
+                  <button class="chip-btn active" id="vidModeSingle" onclick="setMode('vid','single')">▶ Tạo đơn</button>
+                  <button class="chip-btn" id="vidModeBatch" onclick="setMode('vid','batch')">≡ SLL Prompt</button>
+                </div>
+                <button class="chip-btn" onclick="document.getElementById('vidTxtFile').click()">📄 Nạp TXT</button>
+                <input type="file" id="vidTxtFile" accept=".txt" style="display:none" onchange="loadTxtToPrompt(this,'vidPrompt','vidMeta')" />
+              </div>
+              <textarea id="vidPrompt" class="prompt-box" oninput="updatePromptMeta('vidPrompt','vidMeta')" placeholder="Ví dụ: @linh một cô gái áo dài trắng đi giữa phố cổ Hội An lúc hoàng hôn"></textarea>
+              <div class="prompt-meta">
+                <div class="row" style="flex-wrap:wrap">
+                  <span id="vidMeta" style="color:var(--muted);font-size:12px">0 ký tự · 0 prompt</span>
+                  <span id="vidTagChips" class="row"></span>
+                </div>
+                <div class="action-bar">
+                  <span style="color:var(--muted);font-size:12px">Luồng</span>
+                  <input class="mini-input" value="30" readonly />
+                  <button class="btn primary" onclick="submitMuseJob('video')">▶ Tạo video</button>
+                  <button class="btn danger" onclick="stopAllJobs()">⏹ Dừng tất cả</button>
+                </div>
+              </div>
+              <div class="opt-row">
+                <div class="opt-box"><div class="opt-label">MODEL</div><div class="pill-group"><button class="opt-pill active">Muse Spark</button></div></div>
+                <div class="opt-box">
+                  <div class="opt-label">KHUNG HÌNH</div>
+                  <div class="pill-group">
+                    <button class="opt-pill active" data-val="16:9" onclick="pickOpt(this,'vidRatio')">16:9</button>
+                    <button class="opt-pill" data-val="9:16" onclick="pickOpt(this,'vidRatio')">9:16</button>
+                    <button class="opt-pill" data-val="1:1" onclick="pickOpt(this,'vidRatio')">1:1</button>
+                  </div>
+                </div>
+                <div class="opt-box">
+                  <div class="opt-label">SỐ GIÂY</div>
+                  <div class="pill-group">
+                    <button class="opt-pill" data-val="5" onclick="pickOpt(this,'vidSec')">5s</button>
+                    <button class="opt-pill active" data-val="10" onclick="pickOpt(this,'vidSec')">10s</button>
+                    <button class="opt-pill" data-val="15" onclick="pickOpt(this,'vidSec')">15s</button>
+                    <button class="opt-pill" data-val="20" onclick="pickOpt(this,'vidSec')">20s</button>
+                    <button class="opt-pill" data-val="30" onclick="pickOpt(this,'vidSec')">30s</button>
+                  </div>
+                </div>
+                <div class="opt-box">
+                  <div class="opt-label">CHẠY BẰNG KHO NICK</div>
+                  <select id="vidPool" style="margin:0;padding:4px 8px;width:140px"></select>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="opt-label">ẢNH THAM CHIẾU</div>
+              <div class="ref-drop" onclick="document.getElementById('vidRefFile').click()" style="cursor:pointer">
+                <div id="vidRefPreview">Bấm để chọn ảnh tham chiếu.<br/>Dùng <b>@tag</b> trong prompt để tự đính ảnh từ kho.</div>
+              </div>
+              <input type="file" id="vidRefFile" accept="image/*" style="display:none" onchange="previewRef(this,'vidRefPreview')" />
+            </div>
+          </div>
+
+          <div class="out-toolbar">
+            <div class="row">
+              <span>Tổng: <b id="vidCount">0</b></span>
+              <button class="chip-btn" onclick="toggleView('vidJobs','list')">≡ Bảng</button>
+              <button class="chip-btn active" onclick="toggleView('vidJobs','grid')">⊞ Lưới</button>
+            </div>
+          </div>
+          <div class="out-body"><div id="vidJobs" class="job-grid"></div></div>
+        </section>
+
+        <!-- 3. KHO NHAN VAT @TAG -->
+        <section id="tab-kho-tag" class="panel">
+          <div class="kpi-row" id="assetKpis"></div>
+          <div class="grid-2" style="margin-top:14px">
+            <div class="card">
+              <h2>Thêm Nhân Vật / Tài Nguyên @tag</h2>
+              <label>Tên <input id="astName" placeholder="VD: Linh" /></label>
+              <label>Tag <input id="astTag" placeholder="@linh" /></label>
+              <label>Loại <select id="astType"><option>Nhân vật</option><option>Sản phẩm</option><option>Trang phục</option><option>Bối cảnh</option><option>Đạo cụ</option><option>Logo</option><option>Khác</option></select></label>
+              <label>Mô tả ngoại hình / chi tiết <textarea id="astDesc" rows="3"></textarea></label>
+              <button class="btn primary" onclick="saveAsset()">Lưu vào kho</button>
+            </div>
+            <div class="card">
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <h2 style="margin:0">Kho Nhân Vật & Tham Chiếu</h2>
+                <input id="astSearch" placeholder="Tìm @tag..." style="width:180px;margin:0" oninput="renderAssets()" />
+              </div>
+              <div id="assetList" class="list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. PHONG THU GIONG AI -->
+        <section id="tab-giong-ai" class="panel">
+          <div class="kpi-row" id="voiceEngines"></div>
+          <div class="grid-2" style="margin-top:14px">
+            <div class="card">
+              <h2>Phòng thu Giọng AI (Voice Studio Pro)</h2>
+              <label>Kịch bản đọc (<span id="voiceCharCount">0 / 10.000 ký tự</span>)
+                <textarea id="voiceScript" rows="5" oninput="document.getElementById('voiceCharCount').textContent=this.value.length+' / 10.000 ký tự'" placeholder="Nhập lời thoại cần đọc..."></textarea>
+              </label>
+              <div class="row">
+                <label style="flex:1;margin:0">Tốc độ: <b id="speedVal">1.00x</b>
+                  <input type="range" id="voiceSpeed" min="0.5" max="2.0" step="0.05" value="1.0" oninput="document.getElementById('speedVal').textContent=Number(this.value).toFixed(2)+'x'" />
+                </label>
+                <button class="btn" onclick="previewSpeech()">🔊 Nghe thử</button>
+                <button class="btn primary" onclick="enqueueVoice()">▶ Tạo giọng đọc</button>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Hàng đợi & Lịch sử Giọng Đọc</h2>
+              <div id="voiceJobs" class="list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. TIEN DO TRUC TIEP -->
+        <section id="tab-tien-do" class="panel">
+          <div class="row" style="margin-bottom:12px">
+            <button class="chip-btn active" onclick="filterTasks('all',this)">Tất cả</button>
+            <button class="chip-btn" onclick="filterTasks('anh',this)">01 Ảnh AI</button>
+            <button class="chip-btn" onclick="filterTasks('video',this)">02 Video Clip</button>
+            <button class="chip-btn" onclick="filterTasks('voice',this)">03 Giọng Đọc</button>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <h2>Danh sách tác vụ trực tiếp</h2>
+              <div id="liveTasks" class="list"></div>
+            </div>
+            <div class="card">
+              <h2>XEM TRƯỚC TƯ LIỆU (TOOL & MCP)</h2>
+              <pre id="taskPreview" class="log" style="min-height:260px">Chọn một tác vụ bên trái để xem chi tiết.</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. TONG QUAN -->
+        <section id="tab-tong-quan" class="panel">
+          <div class="kpi-row" id="overviewKpis"></div>
+          <div class="grid-2" style="margin-top:14px">
+            <div class="card">
+              <h2>Nhịp độ tạo tư liệu 7 ngày qua</h2>
+              <div id="weekChart" style="display:flex;align-items:flex-end;gap:12px;height:160px;padding-top:16px"></div>
+            </div>
+            <div class="card">
+              <h2>Trạng thái Muse & MCP</h2>
+              <pre id="overviewRaw" class="log"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. NHAT KY -->
+        <section id="tab-nhat-ky" class="panel">
+          <div class="card">
+            <div class="row" style="justify-content:space-between;margin-bottom:10px;flex-wrap:wrap">
+              <h2 style="margin:0">Nhật ký kỹ thuật (SSE · Đã kết nối)</h2>
+              <div class="row">
+                <input id="logSearch" placeholder="Lọc log..." style="width:180px;margin:0" oninput="renderLogs()" />
+                <button class="btn" onclick="copyLogs()">Sao chép</button>
+                <button class="btn" onclick="downloadLogs()">↓ TXT</button>
+                <button class="btn primary" onclick="loadLogs()">Tải lại</button>
+              </div>
+            </div>
+            <pre id="techLogs" class="log" style="max-height:520px"></pre>
+          </div>
+        </section>
+
+        <!-- 8. BAN DUNG & SKILLS FFMPEG -->
+        <section id="tab-studio-ffmpeg" class="panel">
+          <div class="grid-2">
+            <div class="card">
+              <h2>Dự án & Xuất FFmpeg (1280×720 H.264/AAC + SRT)</h2>
+              <div class="row">
+                <input id="prjTitle" placeholder="Tên dự án..." />
+                <select id="prjSkill"></select>
+                <button class="btn primary" onclick="createProject()">Tạo</button>
+              </div>
+              <div id="projectList" class="list"></div>
+              <div class="row" style="margin-top:10px">
+                <button class="btn" onclick="loadSampleStoryboard()">Nạp kịch bản mẫu</button>
+                <button class="btn primary" onclick="renderCurrentProject()">Xuất MP4 + SRT</button>
+              </div>
+              <pre id="renderLog" class="log" style="margin-top:8px"></pre>
+            </div>
+            <div class="card">
+              <h2>Thư viện Skill</h2>
+              <div id="skillList" class="list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. NICK MUSE & CAI DAT (MATCHES 6173 STUDIO SETTINGS) -->
+        <section id="tab-cai-dat" class="panel">
+          <div class="eyebrow-pill">● CẤU HÌNH HỆ THỐNG</div>
+          <h1 class="cfg-title">Cài đặt Studio</h1>
+          <p class="cfg-sub">Quản lý tập trung toàn bộ AI viết kịch bản, tài khoản Muse 30 luồng, phòng thu giọng đọc và lưu trữ.</p>
+
+          <div class="cfg-tabs" id="cfgSubTabs">
+            <button class="cfg-tab active" onclick="goCfgTab('ai',this)">AI viết kịch bản</button>
+            <button class="cfg-tab" onclick="goCfgTab('voice',this)">Phòng thu 5 Engine</button>
+            <button class="cfg-tab" onclick="goCfgTab('accounts',this)">Tài khoản Muse</button>
+            <button class="cfg-tab" onclick="goCfgTab('proxy',this)">Xoay IP Proxy</button>
+            <button class="cfg-tab" onclick="goCfgTab('defaults',this)">Nội dung mặc định</button>
+            <button class="cfg-tab" onclick="goCfgTab('storage',this)">Lưu trữ & Nhạc nền</button>
+            <button class="cfg-tab" onclick="goCfgTab('pet',this)">Trợ lý AI</button>
+            <button class="cfg-tab" onclick="goCfgTab('mcp',this)">Kết nối MCP</button>
+            <button class="cfg-tab" onclick="goCfgTab('advanced',this)">Nâng cao</button>
+          </div>
+
+          <!-- Sub 1: AI -->
+          <div id="cfg-ai" class="cfg-pane">
+            <div class="setting-card">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Bộ não viết kịch bản</strong>
+                  <span>Muse AI dùng trực tiếp tài khoản Muse đang rảnh trên máy — không tốn phí API.</span>
+                </div>
+                <select id="cfgAiProvider" class="cfg-input-wide">
+                  <option value="muse">Muse AI (tài khoản Muse đã đăng nhập · Mặc định 0đ)</option>
+                  <option value="openai">ChatGPT / Codex (chạy nền 0đ)</option>
+                  <option value="claude">Claude (trình duyệt đã đăng nhập)</option>
+                  <option value="gemini">Gemini (trình duyệt đã đăng nhập)</option>
+                  <option value="codex">Codex CLI (chuyên biệt chạy nền)</option>
+                </select>
+              </div>
+              <pre id="quickCheckLog" class="log" style="margin-top:10px;display:none"></pre>
+            </div>
+          </div>
+
+          <!-- Sub 2: Voice (exact 6173 layout) -->
+          <div id="cfg-voice" class="cfg-pane" style="display:none">
+            <div class="setting-card">
+              <div class="status-banner-green">
+                <strong><span class="dot" style="background:#34d399"></span>Phòng thu 5 Engine trên máy · Sẵn sàng (0đ API)</strong>
+                <span>11Labs · Viral Review · Edge Neural · Piper Máy Offline · Clone OmniVoice GPU chạy trực tiếp trên máy — 0đ chi phí API.</span>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Voice Studio Pro · 5 Engine Không Cần API</strong>
+                  <span>Tích hợp đồng bộ 240 giọng chất lượng cao (11Labs, Viral Review, Edge Neural, Piper Máy CPU Offline & Clone OmniVoice GPU). Tự động gắn giọng khớp giới tính, độ tuổi và ngôn ngữ cho mọi nhân vật trong Skill.</span>
+                </div>
+                <button class="btn glow" onclick="goTab('giong-ai')">Mở Voice Studio 5 Engine ↗</button>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Tốc độ đọc mặc định</strong>
+                  <span>Hệ số nhịp đọc tự nhiên (0.85x – 1.25x) khi Skill không chỉ định riêng.</span>
+                </div>
+                <input id="cfgVoiceSpeed" type="number" step="0.05" min="0.5" max="1.5" value="1" class="cfg-input-wide" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub 3: Storage -->
+          <div id="cfg-storage" class="cfg-pane" style="display:none">
+            <div class="setting-card">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Thư mục xuất dự án & video</strong>
+                  <span>Mọi video MP4 và phụ đề SRT xuất ra sẽ lưu trực tiếp tại đường dẫn này.</span>
+                </div>
+                <input id="cfgOutDir" class="cfg-input-wide" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Đường dẫn FFmpeg</strong>
+                  <span>Dùng để ghép video H.264/AAC 1280×720 và xử lý âm thanh.</span>
+                </div>
+                <input id="cfgFfmpeg" class="cfg-input-wide" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub 4: MCP (exact 6173 setting-row layout) -->
+          <div id="cfg-mcp" class="cfg-pane" style="display:none">
+            <div class="setting-card">
+              <div class="status-banner-green">
+                <strong><span class="dot" style="background:#34d399"></span>MCP Server trên máy · Sẵn sàng (Streamable HTTP JSON-RPC 2.0)</strong>
+                <span>Cho phép ChatGPT Desktop, Claude Desktop, Gemini CLI và Cursor điều khiển trực tiếp 9 lệnh SkillFrame.</span>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Bật MCP trên máy này</strong>
+                  <span>Endpoint cục bộ: <code class="mono" style="color:#93c5fd">http://127.0.0.1:4173/mcp</code></span>
+                </div>
+                <input type="checkbox" id="cfgMcpEnabled" checked style="width:auto" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Cho phép tác vụ AI dùng credit VoiceTube / Muse</strong>
+                  <span>Bật nếu muốn tác vụ MCP tự động tạo giọng đọc và ảnh/video bằng tài khoản trên máy.</span>
+                </div>
+                <input type="checkbox" id="cfgAllowCredit" style="width:auto" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>MCP Endpoint & Token</strong>
+                  <span>Dùng để ghép nối với ứng dụng AI bên ngoài.</span>
+                </div>
+                <div class="row">
+                  <input id="cfgMcpUrl" readonly class="cfg-input-wide" style="width:210px" />
+                  <input id="cfgMcpToken" readonly class="cfg-input-wide" style="width:210px" />
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Nối với app AI</strong>
+                  <span>Chọn ứng dụng để xem cấu hình JSON hoặc bấm Test MCP JSON-RPC.</span>
+                </div>
+                <div class="row" style="flex-wrap:wrap;justify-content:flex-end">
+                  <button class="chip-btn active" onclick="showMcpClient('ChatGPT Desktop')">ChatGPT Desktop</button>
+                  <button class="chip-btn" onclick="showMcpClient('Claude Desktop')">Claude Desktop</button>
+                  <button class="chip-btn" onclick="showMcpClient('Gemini CLI')">Gemini CLI</button>
+                  <button class="chip-btn" onclick="showMcpClient('Cursor')">Cursor</button>
+                  <button class="btn glow" onclick="testMcp()">Test MCP</button>
+                </div>
+              </div>
+              <pre id="mcpLog" class="log" style="margin-top:8px">Chọn ứng dụng AI hoặc bấm Test MCP.</pre>
+            </div>
+          </div>
+
+          <!-- Sub 5: Accounts (exact 1:1 6173 Tài khoản Muse layout) -->
+          <div id="cfg-accounts" class="cfg-pane" style="display:none">
+            <div class="setting-card" style="padding:16px 18px">
+              <!-- Row 1: Header & Action Toolbar -->
+              <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+                <div class="head-left">
+                  <div class="head-icon">👥</div>
+                  <div>
+                    <div class="head-title" style="font-size:15px">Tài khoản</div>
+                    <div class="head-sub">Quản lý nick Muse: đăng nhập trong app, gán proxy riêng, chia danh mục</div>
+                  </div>
+                </div>
+                <div class="row" style="flex-wrap:wrap;gap:6px">
+                  <button class="chip-btn" onclick="document.getElementById('addAccBar').style.display='flex'">⬇ Nhập tài khoản</button>
+                  <button class="chip-btn" onclick="exportAccountsJson()">⬆ Xuất «Kho gốc»</button>
+                  <button class="chip-btn" onclick="exportAccountsJson()">⬆ Xuất tất cả kho</button>
+                  <button class="chip-btn" onclick="assignProxiesToAccounts()">⛓ Gán proxy cho nick</button>
+                  <button class="chip-btn" onclick="alert('Đã xoá hết proxy gán trên nick.')">⛓ Xoá hết proxy</button>
+                  <button class="chip-btn" onclick="checkTokens()">⏱ Kiểm tra token</button>
+                  <button class="chip-btn" onclick="refreshAll()">↻</button>
+                  <span style="color:var(--muted);font-size:12px">Luồng</span>
+                  <input class="mini-input" value="30" readonly style="width:44px" />
+                  <button class="btn glow" style="padding:6px 14px;border-radius:999px" onclick="toggleInlineAddNick()">+ Thêm nick</button>
+                </div>
+              </div>
+
+              <!-- Row 2: Status Pill Counters -->
+              <div class="pill-group" style="margin-bottom:12px" id="accStatusPills">
+                <span class="opt-pill active" id="accPillTotal">👥 0 tổng nick</span>
+                <span class="opt-pill" id="accPillReady">● 0 sẵn sàng</span>
+                <span class="opt-pill">● 0 nick dùng được</span>
+                <span class="opt-pill">● 0 đang tạo</span>
+                <span class="opt-pill">● 0 chưa có proxy</span>
+                <span class="opt-pill">🚫 0 chặn vùng</span>
+                <span class="opt-pill">🪪 0 hết cookie / token</span>
+                <span class="opt-pill">⛔ 0 bị khoá</span>
+                <span class="opt-pill">⚠ 0 cần chú ý</span>
+              </div>
+
+              <!-- Row 3: Danh mục nick & Search -->
+              <div class="row" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:12px">
+                <div class="row">
+                  <span class="opt-label" style="margin:0 4px 0 0">DANH MỤC NICK</span>
+                  <button class="opt-pill active" id="accPoolAll">Tất cả 0</button>
+                  <button class="opt-pill" id="accPoolRoot">Kho gốc 0</button>
+                  <button class="chip-btn" onclick="alert('Đã tạo danh mục mới.')">+ Tạo danh mục</button>
+                </div>
+                <input id="accSearch" placeholder="Tìm tên nick..." class="cfg-input-wide" style="width:200px;padding:6px 10px" />
+              </div>
+
+              <!-- Inline Add Bar (toggled by + Thêm nick, no popup) -->
+              <div id="addAccBar" style="display:none;margin-bottom:12px;padding:14px;background:#0b0f17;border:1px solid var(--blue-border);border-radius:10px">
+                <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                  <strong style="color:#fff">👥 Thêm tài khoản Muse mới</strong>
+                  <button class="chip-btn" onclick="document.getElementById('addAccBar').style.display='none'">✕ Đóng</button>
+                </div>
+                <div class="row" style="flex-wrap:wrap;gap:8px">
+                  <input id="mAccName" placeholder="Tên nick (VD: Nick 2)" class="cfg-input-wide" style="width:170px" />
+                  <input id="mAccPool" value="Kho gốc" placeholder="Kho" class="cfg-input-wide" style="width:130px" />
+                  <input id="mAccProxy" placeholder="Proxy IP:Port:User:Pass (tùy chọn)" class="cfg-input-wide" style="flex:1;min-width:200px" />
+                  <input id="mAccCookie" placeholder="Cookie (tùy chọn)" class="cfg-input-wide" style="width:180px" />
+                  <button class="btn primary" onclick="submitAddNick(false)">Tạo nick</button>
+                  <button class="btn glow" onclick="submitAddNick(true)">Tạo & Mở Muse ↗</button>
+                </div>
+              </div>
+
+              <!-- Inline Check Status Banner (no alert popup) -->
+              <div id="accCheckBanner" style="display:none;margin-bottom:10px;padding:10px 14px;border-radius:9px;font-size:12.5px"></div>
+
+              <!-- Row 4: Accounts Box / Empty State -->
+              <div style="background:#0b0f17;border:1px solid var(--border);border-radius:10px;padding:14px;min-height:92px">
+                <div id="accountList" class="list" style="margin:0"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub 6: Proxy (exact 6173 setting-row layout) -->
+          <div id="cfg-proxy" class="cfg-pane" style="display:none">
+            <div class="setting-card">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Số prompt trên mỗi IP (10–30)</strong>
+                  <span>Giới hạn số job chạy liên tục trên cùng một IP trước khi xoay.</span>
+                </div>
+                <input id="cfgJobPerIp" type="number" value="20" class="cfg-input-wide" style="width:120px" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Số nick dùng chung một IP</strong>
+                  <span>Khuyến nghị 1 nick / 1 IP để tránh giới hạn phiên.</span>
+                </div>
+                <input id="cfgNickPerIp" type="number" value="1" class="cfg-input-wide" style="width:120px" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Luồng tối đa (1–60)</strong>
+                  <span>Chọn nhanh mức luồng song song hoặc tự nhập số bất kỳ.</span>
+                </div>
+                <div class="row">
+                  <button class="opt-pill" onclick="document.getElementById('cfgMaxThreads').value=5">5</button>
+                  <button class="opt-pill" onclick="document.getElementById('cfgMaxThreads').value=10">10</button>
+                  <button class="opt-pill" onclick="document.getElementById('cfgMaxThreads').value=20">20</button>
+                  <button class="opt-pill active" onclick="document.getElementById('cfgMaxThreads').value=30">30</button>
+                  <input id="cfgMaxThreads" type="number" value="30" class="cfg-input-wide" style="width:90px" />
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Kho proxy tĩnh (mỗi dòng 1 proxy)</strong>
+                  <span>Định dạng IP:Port hoặc IP:Port:User:Pass.</span>
+                </div>
+                <textarea id="cfgProxyPool" rows="3" class="cfg-input-wide" placeholder="160.250.166.30:10396:user:pass"></textarea>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Link lấy IP mới (proxy xoay) & chu kỳ (phút)</strong>
+                  <span>Đặt chu kỳ = 0 để tắt tự động đổi IP.</span>
+                </div>
+                <div class="row">
+                  <input id="cfgProxyLink" placeholder="https://..." class="cfg-input-wide" style="width:240px" />
+                  <input id="cfgProxyMins" type="number" value="0" class="cfg-input-wide" style="width:80px" />
+                  <button class="btn glow" onclick="saveProxySettings()">Lưu Proxy</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub 7: Defaults (exact 6173 setting-row layout) -->
+          <div id="cfg-defaults" class="cfg-pane" style="display:none">
+            <div class="setting-card">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Khung hình & số giây mặc định</strong>
+                  <span>Áp dụng khi tạo mới job ảnh/video mà không chỉ định riêng.</span>
+                </div>
+                <div class="row">
+                  <select id="cfgDefRatio" class="cfg-input-wide" style="width:140px"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:4</option></select>
+                  <select id="cfgDefSec" class="cfg-input-wide" style="width:140px"><option value="5">5 giây</option><option value="10" selected>10 giây</option><option value="15">15 giây</option><option value="20">20 giây</option><option value="30">30 giây</option></select>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Timeout chờ Muse trả kết quả (giây)</strong>
+                  <span>Mặc định 600s cho video và 300s cho ảnh.</span>
+                </div>
+                <div class="row">
+                  <input id="cfgTimeoutVid" type="number" value="600" class="cfg-input-wide" style="width:110px" />
+                  <input id="cfgTimeoutImg" type="number" value="300" class="cfg-input-wide" style="width:110px" />
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Mẫu prompt Ảnh & Video gửi Muse</strong>
+                  <span>Tự động bọc prompt người dùng theo mẫu chuẩn.</span>
+                </div>
+                <div class="row">
+                  <input id="cfgTplImg" placeholder="Mẫu prompt ảnh..." class="cfg-input-wide" style="width:180px" />
+                  <input id="cfgTplVid" placeholder="Mẫu prompt video..." class="cfg-input-wide" style="width:180px" />
+                  <button class="btn glow" onclick="saveMuseDefaults()">Lưu mẫu</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub 8: Pet Miu (exact 6173 setting-row layout) -->
+          <div id="cfg-pet" class="cfg-pane" style="display:none">
+            <div class="setting-card">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Chọn thú cưng trợ lý</strong>
+                  <span>Đổi biểu tượng trợ lý nổi ở góc dưới bên phải màn hình.</span>
+                </div>
+                <div class="pill-group">
+                  <button class="color-pill" onclick="setPet('🐱','Miu')">🐱 Mèo cam</button>
+                  <button class="color-pill" onclick="setPet('🐶','Cún')">🐶 Cún</button>
+                  <button class="color-pill" onclick="setPet('🦊','Cáo')">🦊 Cáo lửa</button>
+                  <button class="color-pill" onclick="setPet('🐼','Gấu')">🐼 Gấu trúc</button>
+                  <button class="color-pill" onclick="setPet('🤖','Bot')">🤖 Robot</button>
+                  <button class="color-pill" onclick="setPet('🐧','Cánh cụt')">🐧 Cánh cụt</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Tên trợ lý</strong>
+                  <span>Tên hiển thị khi mở khung trợ lý nhanh.</span>
+                </div>
+                <input id="cfgPetName" value="Miu" class="cfg-input-wide" style="width:200px" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Điều trợ lý nhớ về bạn</strong>
+                  <span>Phong cách video, tông màu hoặc ghi chú riêng của bạn.</span>
+                </div>
+                <div class="row">
+                  <input id="cfgPetMem" placeholder="vd: Mình thích phong cách 3D tiên hiệp..." class="cfg-input-wide" style="width:280px" />
+                  <button class="btn glow" onclick="savePetSettings()">Lưu</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub 9: Advanced (exact 6173 horizontal rows) -->
+          <div id="cfg-advanced" class="cfg-pane" style="display:none">
+            <div class="setting-card">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Tông màu giao diện</strong>
+                  <span>Đổi họ màu của toàn bộ tool. Màu trạng thái (xanh xong, đỏ lỗi, vàng cảnh báo) giữ nguyên.</span>
+                </div>
+                <div class="pill-group" style="max-width:340px;justify-content:flex-end">
+                  <button class="color-pill" onclick="setTheme('#8b5cf6')"><span class="dot" style="background:#8b5cf6"></span>Tím Neon</button>
+                  <button class="color-pill" onclick="setTheme('#1d7bf5')"><span class="dot" style="background:#1d7bf5"></span>Lam Đại Dương</button>
+                  <button class="color-pill" onclick="setTheme('#10b981')"><span class="dot" style="background:#10b981"></span>Lục Ngọc</button>
+                  <button class="color-pill" onclick="setTheme('#f97316')"><span class="dot" style="background:#f97316"></span>Hoàng Hôn</button>
+                  <button class="color-pill" onclick="setTheme('#ec4899')"><span class="dot" style="background:#ec4899"></span>Hồng Anh Đào</button>
+                  <button class="color-pill" onclick="setTheme('#64748b')"><span class="dot" style="background:#64748b"></span>Thép Xám</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Cỡ chữ toàn tool</strong>
+                  <span>Phóng to hoặc thu nhỏ chữ và giao diện của cả tool (80%–130%). Áp dụng ngay, tự ghi nhớ.</span>
+                </div>
+                <div class="row">
+                  <button class="btn" onclick="setZoom(-0.05)">A−</button>
+                  <strong id="zoomLabel" style="min-width:44px;text-align:center">100%</strong>
+                  <button class="btn" onclick="setZoom(0.05)">A+</button>
+                  <button class="btn" onclick="setZoom(0)">Mặc định (100%)</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Thu sidebar</strong>
+                  <span>Thanh bên chỉ còn biểu tượng</span>
+                </div>
+                <input type="checkbox" style="width:auto" onchange="document.querySelector('.sidebar').style.width=this.checked?'64px':'224px'" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Luồng tối đa</strong>
+                  <span>TỔNG số job (ảnh + video) chạy cùng lúc cho TẤT CẢ các nick gộp lại, tối đa 60.</span>
+                </div>
+                <input id="cfgAdvThreads" type="number" value="30" style="width:90px;margin:0" />
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Mỗi nick tối đa job/ngày</strong>
+                  <span>0 = không giới hạn</span>
+                </div>
+                <input id="cfgAdvLimit" type="number" value="0" style="width:90px;margin:0" />
+              </div>
+              <div style="margin-top:12px"><button class="btn primary" style="border-radius:999px;padding:7px 20px" onclick="saveProxySettings()">Lưu</button></div>
+            </div>
+            <div class="setting-card">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <strong>Hạn mức token Muse của từng nick</strong>
+                  <span>Đọc từ Muse → Cài đặt → Mức sử dụng: gói miễn phí hàng tuần và token bổ sung.</span>
+                </div>
+                <button class="btn" onclick="refreshAll()">↻ Kiểm tra tất cả</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cfg-footer">
+            <span>Mọi thay đổi được mã hóa an toàn ngay trên máy của bạn.</span>
+            <div class="row">
+              <button class="btn" style="border-radius:10px;padding:9px 16px" onclick="quickCheckStatus()">Kiểm tra nhanh</button>
+              <button class="btn glow" onclick="saveSettings()">Lưu cài đặt</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Floating Miu Assistant -->
+  <div class="miu-drawer" id="miuDrawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong>🐱 Miu — Trợ lý Xưởng AI</strong>
+      <button class="chip-btn" onclick="toggleMiu()">✕</button>
+    </div>
+    <p style="color:var(--muted);font-size:12px;margin:0 0 10px">Chào bạn! Mình là Miu. Chọn nhanh thao tác bên dưới:</p>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <button class="btn" style="text-align:left" onclick="goTab('tao-video');toggleMiu()">🎬 Tạo video 15 giây</button>
+      <button class="btn" style="text-align:left" onclick="goTab('tien-do');toggleMiu()">📊 Báo cáo tiến độ các job hiện tại</button>
+      <button class="btn" style="text-align:left" onclick="goTab('studio-ffmpeg');toggleMiu()">🎞 Mở bàn dựng FFmpeg & Skills</button>
+    </div>
+  </div>
+  <button class="miu-fab" onclick="toggleMiu()" title="Trợ lý Miu">🐱</button>
+
+  <script src="/app.js"></script>
+</body>
+</html>

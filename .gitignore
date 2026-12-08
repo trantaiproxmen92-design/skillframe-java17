@@ -1,0 +1,9 @@
+target/
+data/
+Video-da-xuat/
+*.class
+*.jar
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
