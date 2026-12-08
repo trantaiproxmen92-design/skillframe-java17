@@ -455,10 +455,17 @@ public class MuseStudioService {
             refNotes.add("Image " + refImages.size() + ": " + tag + " = " + ten + " (" + loai + ")");
         }
 
-        java.nio.file.Path outDir = java.nio.file.Paths.get(JsonUtil.str(storage.getSettings(), "outputDir", storage.getRootDir().resolve("Video-da-xuat").toString()));
+        java.nio.file.Path baseOutDir = java.nio.file.Paths.get(JsonUtil.str(storage.getSettings(), "outputDir", storage.getRootDir().resolve("Video-da-xuat").toString()));
+        java.nio.file.Path outDir = baseOutDir.resolve(isVideo ? "videos" : "images");
         java.nio.file.Files.createDirectories(outDir);
-        String fileName = isVideo ? String.format("%02d_%s.mp4", Math.max(1, stt), id) : (id + ".png");
-        java.nio.file.Path outFile = outDir.resolve(fileName);
+        String baseName = isVideo ? String.format("%02d_%s", Math.max(1, stt), id) : id;
+        String ext = isVideo ? ".mp4" : ".png";
+        java.nio.file.Path outFile = outDir.resolve(baseName + ext);
+        int ver = 1;
+        while (java.nio.file.Files.exists(outFile)) {
+            outFile = outDir.resolve(baseName + "_v" + ver + ext);
+            ver++;
+        }
 
         String tpl = isVideo ? selectVideoTemplate(refImages.size(), seconds) : selectImageTemplate(refImages.size());
         int clips = Math.max(2, (int) Math.ceil(seconds / 10.0));
