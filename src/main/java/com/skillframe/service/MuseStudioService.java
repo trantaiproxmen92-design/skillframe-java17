@@ -166,8 +166,19 @@ public class MuseStudioService {
     }
 
     public synchronized Map<String, Object> retryJobById(String id) throws IOException {
+        return retryJobById(id, "");
+    }
+
+    public synchronized Map<String, Object> retryJobById(String id, String accountId) throws IOException {
         Map<String, Object> j = getJobById(id);
         if (j == null) return Map.of("ok", false, "error", "Không tìm thấy job: " + id);
+        if (accountId != null && !accountId.isBlank()) {
+            String prevAcc = JsonUtil.str(j, "tk_id", "");
+            j.put("forced_account_id", accountId);
+            if (!accountId.equals(prevAcc)) {
+                j.put("thread_url", ""); // New account starts a fresh thread
+            }
+        }
         j.put("trang_thai", "cho");
         j.put("buoc", "Đang chạy lại...");
         j.put("tien_do", 10);
@@ -175,7 +186,7 @@ public class MuseStudioService {
         j.put("loi", "");
         j.put("goi_y_prompt", "");
         storage.saveJson(JOBS_FILE, jobs);
-        addLog("INFO", "MUSE", "Retrying job " + id);
+        addLog("INFO", "MUSE", "Retrying job " + id + (accountId != null && !accountId.isBlank() ? " with account " + accountId : ""));
         new Thread(() -> runJobPipeline(j), "muse-retry-" + id).start();
         return Map.of("ok", true, "job", j);
     }
@@ -246,8 +257,11 @@ public class MuseStudioService {
         String expandedPrompt = expandAssetTags(rawPrompt);
 
         try {
-            // Step 1: Pick account & pre-flight proxy check
-            Map<String, Object> acc = pickReadyAccount(JsonUtil.str(j, "kho_dung", ""));
+            // Step 1: Pick account (forced account if user switched on retry, else LIVE round-robin)
+            String forcedAccId = JsonUtil.str(j, "forced_account_id", "");
+            Map<String, Object> acc = !forcedAccId.isEmpty()
+                    ? accounts.stream().filter(a -> forcedAccId.equals(JsonUtil.str(a, "id", ""))).findFirst().orElse(null)
+                    : pickReadyAccount(JsonUtil.str(j, "kho_dung", ""));
             if (acc == null) {
                 failJob(j, "Chưa có tài khoản Muse nào trong Cài đặt → Tài khoản Muse.", buildPromptSuggestion(rawPrompt));
                 return;
@@ -279,7 +293,8 @@ public class MuseStudioService {
                 try {
                     boolean isVideo = "video".equals(JsonUtil.str(j, "loai", "anh"));
                     int seconds = JsonUtil.numInt(j, "giay", 10);
-                    MuseCdpClient.CdpResult cdpRes = requestMuseThreadNew(id, rawPrompt, JsonUtil.str(j, "ty_le", "16:9"), acc, JsonUtil.str(j, "thread_url", ""), isVideo, seconds);
+                    int stt = JsonUtil.numInt(j, "stt", 1);
+                    MuseCdpClient.CdpResult cdpRes = requestMuseThreadNew(id, rawPrompt, JsonUtil.str(j, "ty_le", "16:9"), acc, JsonUtil.str(j, "thread_url", ""), isVideo, seconds, stt);
                     java.nio.file.Path outFile = cdpRes.file();
                     if (cdpRes.threadUrl() != null && cdpRes.threadUrl().startsWith("https://muse.ai/thread/")) {
                         j.put("thread_url", cdpRes.threadUrl());
@@ -398,7 +413,7 @@ public class MuseStudioService {
         return Map.of("ok", true, "asset", asset, "path", file.toString());
     }
 
-    private MuseCdpClient.CdpResult requestMuseThreadNew(String id, String prompt, String ratio, Map<String, Object> acc, String existingThreadUrl, boolean isVideo, int seconds) throws Exception {
+    private MuseCdpClient.CdpResult requestMuseThreadNew(String id, String prompt, String ratio, Map<String, Object> acc, String existingThreadUrl, boolean isVideo, int seconds, int stt) throws Exception {
         String accId = JsonUtil.str(acc, "id", "");
         int cdpPort = allocateCdpPortForAccount(acc);
         if (!isCdpPortOpen(cdpPort)) {
@@ -442,7 +457,8 @@ public class MuseStudioService {
 
         java.nio.file.Path outDir = java.nio.file.Paths.get(JsonUtil.str(storage.getSettings(), "outputDir", storage.getRootDir().resolve("Video-da-xuat").toString()));
         java.nio.file.Files.createDirectories(outDir);
-        java.nio.file.Path outFile = outDir.resolve(id + (isVideo ? ".mp4" : ".png"));
+        String fileName = isVideo ? String.format("%02d_%s.mp4", Math.max(1, stt), id) : (id + ".png");
+        java.nio.file.Path outFile = outDir.resolve(fileName);
 
         String tpl = isVideo ? selectVideoTemplate(refImages.size(), seconds) : selectImageTemplate(refImages.size());
         int clips = Math.max(2, (int) Math.ceil(seconds / 10.0));

@@ -209,25 +209,36 @@ async function refreshAll() {
 
   document.getElementById('vidCount').textContent = vidJ.length;
   document.getElementById('vidBadge').textContent = vidJ.length + ' job';
-  document.getElementById('vidJobs').innerHTML = vidJ.map(j =>
-    `<div class="item">
-      <div class="row" style="justify-content:space-between"><strong>${j.id}</strong>
-        <div class="row">
-          ${j.tk_id ? `<button class="icon-act" title="Xem browser của ${j.tk_ten || 'nick'}" onclick="openMuseForAccount('${j.tk_id}','${j.thread_url || ''}')">🌐</button>` : ''}
-          <button class="icon-act" title="Chạy lại" onclick="retryJob('${j.id}')">↻</button>
-          <button class="icon-act" title="Xóa" onclick="deleteJob('${j.id}')">🗑</button>
+  const vidSig = JSON.stringify(vidJ);
+  const playingVid = Array.from(document.querySelectorAll('#vidJobs video')).some(v => !v.paused && !v.ended);
+  if (vidSig !== state.lastVidSig && !playingVid) {
+    state.lastVidSig = vidSig;
+    document.getElementById('vidJobs').innerHTML = vidJ.map(j =>
+      `<div class="item">
+        <div class="row" style="justify-content:space-between"><strong>${j.id}</strong>
+          <div class="row">
+            ${j.tk_id ? `<button class="icon-act" title="Xem browser của ${j.tk_ten || 'nick'}" onclick="openMuseForAccount('${j.tk_id}','${j.thread_url || ''}')">🌐</button>` : ''}
+            <button class="icon-act" title="Chạy lại" onclick="retryJob('${j.id}')">↻</button>
+            <button class="icon-act" title="Xóa" onclick="deleteJob('${j.id}')">🗑</button>
+          </div>
         </div>
-      </div>
-      <div style="margin:6px 0;display:flex;gap:5px;flex-wrap:wrap">
-        <span class="pill" style="padding:1px 7px">${j.ty_le} • ${j.giay}s</span>
-        <span class="pill ${j.trang_thai === 'xong' ? 'green' : (j.trang_thai === 'loi' ? 'dead' : '')}" style="padding:1px 7px">${j.trang_thai} (${j.tien_do || 0}%)</span>
-        ${j.tk_ten ? `<span class="pill mono" style="padding:1px 8px">👤 ${j.tk_ten}</span>` : ''}
-      </div>
-      ${j.thumb ? `<video src="${j.thumb}" controls muted style="width:100%;border-radius:8px;margin:6px 0;border:1px solid #1f2735"></video>` : ''}
-      <div style="color:#8a97ad">${j.prompt}</div>
-      ${j.loi ? `<div style="color:#f87171;font-size:12px;margin-top:4px">❌ ${j.loi}</div>` : ''}
-    </div>`
-  ).join('') || '<div style="color:#64748b;text-align:center;padding:24px">Chưa có job nào. Dán prompt ở trên rồi bấm Tạo video.</div>';
+        <div style="margin:6px 0;display:flex;gap:5px;flex-wrap:wrap">
+          <span class="pill" style="padding:1px 7px">${j.ty_le} • ${j.giay}s</span>
+          <span class="pill ${j.trang_thai === 'xong' ? 'green' : (j.trang_thai === 'loi' ? 'dead' : '')}" style="padding:1px 7px">${j.trang_thai} (${j.tien_do || 0}%)</span>
+          ${j.tk_ten ? `<span class="pill mono" style="padding:1px 8px">👤 ${j.tk_ten}</span>` : ''}
+        </div>
+        ${j.thumb ? `<video src="${j.thumb}" controls preload="metadata" style="width:100%;border-radius:8px;margin:6px 0;border:1px solid #1f2735"></video>` : ''}
+        <div class="row" style="margin:6px 0;gap:6px">
+          <select id="vidAccSel-${j.id}" style="margin:0;padding:4px 8px;font-size:12px;flex:1">
+            ${accs.map(a => `<option value="${a.id}" ${a.id === j.tk_id ? 'selected' : ''}>${a.ten} (${a.trang_thai})</option>`).join('')}
+          </select>
+          <button class="chip-btn" onclick="retryJobWithAccount('${j.id}','vidAccSel-${j.id}')">↻ Đổi nick & Thử lại</button>
+        </div>
+        <div style="color:#8a97ad">${j.prompt}</div>
+        ${j.loi ? `<div style="color:#f87171;font-size:12px;margin-top:4px">❌ ${j.loi}</div>` : ''}
+      </div>`
+    ).join('') || '<div style="color:#64748b;text-align:center;padding:24px">Chưa có job nào. Dán prompt ở trên rồi bấm Tạo video.</div>';
+  }
 
   // Accounts table + 9 status pills
   const readyCount = accs.filter(a => a.trang_thai === 'LIVE').length;
@@ -754,4 +765,11 @@ function showImgLightbox(src, jobId) {
 async function revealCurrentLightboxFile() {
   if (!currentLightboxJobId) return;
   await api('/studio/muse/api/viec/mo-thu-muc', { method: 'POST', body: JSON.stringify({ id: currentLightboxJobId }) });
+}
+
+async function retryJobWithAccount(jobId, selectId) {
+  const accountId = document.getElementById(selectId)?.value || '';
+  state.lastVidSig = '';
+  await api('/studio/muse/api/viec/chay-lai', { method: 'POST', body: JSON.stringify({ id: jobId, accountId }) });
+  await refreshAll();
 }

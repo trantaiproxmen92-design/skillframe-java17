@@ -245,7 +245,8 @@ public class SkillFrameApp {
             } else if ("/studio/muse/api/viec/dung-tat-ca".equals(path)) {
                 sendJson(ex, 200, Map.of("stopped", museStudio.stopAllJobs()));
             } else if ("/studio/muse/api/viec/chay-lai".equals(path)) {
-                sendJson(ex, 200, museStudio.retryJobById(JsonUtil.str(readJsonBody(ex), "id", "")));
+                Map<String, Object> b = readJsonBody(ex);
+                sendJson(ex, 200, museStudio.retryJobById(JsonUtil.str(b, "id", ""), JsonUtil.str(b, "accountId", "")));
             } else if ("/studio/muse/api/viec/mo-thu-muc".equals(path)) {
                 sendJson(ex, 200, museStudio.revealJobFileInExplorer(JsonUtil.str(readJsonBody(ex), "id", "")));
             } else if ("/studio/muse/api/viec".equals(path)) {

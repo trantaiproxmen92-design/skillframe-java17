@@ -8,7 +8,7 @@
   - Điều khiển trình duyệt Chrome chạy ẩn (`--headless=new`) theo từng nick Muse độc lập (mỗi nick có thư mục profile `data/browser-profiles/<id>/` và cổng CDP cố định `9222+`).
   - **Local Proxy Relay (`LocalProxyRelay.java`):** tự động gắn `Proxy-Authorization: Basic` cho proxy có `user:pass` qua cổng trung gian cố định `18000..18999`, không hiện popup hỏi mật khẩu trên Chrome.
   - **Kho nhân vật `@tag`:** upload ảnh tham chiếu, tự động sắp xếp theo thứ tự xuất hiện trong prompt, đính kèm ảnh qua CDP `DOM.setFileInputFiles`, và chọn mẫu prompt (`mau_anh`, `mau_anh_co_anh`, `mau_nhieu_anh_b1`).
-  - **Tạo Video đa phân cảnh (>10s):** tự động sinh prompt chia cảnh + ghép `FFmpeg` (`final_stitched_{seconds}s.mp4`) và tự thúc đẩy lại trong cùng đoạn chat khi gặp phản hồi giới hạn khu vực.
+  - **Tạo Video đa phân cảnh (>10s):** tự động sinh prompt chia cảnh + ghép `FFmpeg` (`final_stitched_{seconds}s.mp4`), tự thúc đẩy lại trong cùng đoạn chat khi gặp phản hồi giới hạn khu vực, tự động đánh số thứ tự đầu file (`01_VID-xxx.mp4`, `02_VID-xxx.mp4`), và cho phép **đổi nick & thử lại** ngay trên từng thẻ video.
   - **Chia tải song song (round-robin):** tự động phân phối nhiều dòng prompt cho các nick đang `LIVE`, lưu `thread_url` để mở lại đúng đoạn chat (`🌐`) hoặc chạy lại (`↻`).
 - **Tài khoản Muse & Cài đặt (9 sub-tab):**
   - Thêm/sửa/xóa nick inline, kiểm tra proxy sống/chết (TCP socket + latency) và tra vị trí địa lý IP (`ip-api.com`).
