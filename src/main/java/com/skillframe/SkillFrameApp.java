@@ -226,19 +226,28 @@ public class SkillFrameApp {
             } else if ("/studio/muse/api/tai-khoan/kiem-ip".equals(path)) {
                 sendJson(ex, 200, museStudio.checkAccountProxy(JsonUtil.str(readJsonBody(ex), "id", "")));
             } else if ("/studio/muse/api/tai-khoan/mo-muse".equals(path)) {
-                sendJson(ex, 200, museStudio.openMuseBrowser(JsonUtil.str(readJsonBody(ex), "id", "")));
+                Map<String, Object> b = readJsonBody(ex);
+                sendJson(ex, 200, museStudio.openMuseBrowser(JsonUtil.str(b, "id", ""), false, JsonUtil.str(b, "url", "https://muse.ai/thread/new")));
             } else if ("/studio/muse/api/tai-khoan".equals(path)) {
                 if ("POST".equals(method)) sendJson(ex, 200, museStudio.saveAccount(readJsonBody(ex)));
                 else if ("DELETE".equals(method)) sendJson(ex, 200, Map.of("deleted", museStudio.deleteAccount(queryParam(ex.getRequestURI(), "id"))));
                 else sendJson(ex, 200, museStudio.listAccounts());
             } else if ("/studio/muse/api/tai-khoan/kho".equals(path)) {
                 sendJson(ex, 200, museStudio.listAccountPools());
+            } else if ("/studio/muse/api/kho/anh".equals(path)) {
+                Map<String, Object> b = readJsonBody(ex);
+                sendJson(ex, 200, museStudio.addAssetImage(
+                        JsonUtil.str(b, "id", ""), JsonUtil.str(b, "base64", ""), JsonUtil.str(b, "fileName", "ref.png")));
             } else if ("/studio/muse/api/kho".equals(path)) {
                 if ("POST".equals(method)) sendJson(ex, 200, museStudio.saveAsset(readJsonBody(ex)));
                 else if ("DELETE".equals(method)) sendJson(ex, 200, Map.of("deleted", museStudio.deleteAsset(queryParam(ex.getRequestURI(), "id"))));
                 else sendJson(ex, 200, museStudio.listAssets());
             } else if ("/studio/muse/api/viec/dung-tat-ca".equals(path)) {
                 sendJson(ex, 200, Map.of("stopped", museStudio.stopAllJobs()));
+            } else if ("/studio/muse/api/viec/chay-lai".equals(path)) {
+                sendJson(ex, 200, museStudio.retryJobById(JsonUtil.str(readJsonBody(ex), "id", "")));
+            } else if ("/studio/muse/api/viec/mo-thu-muc".equals(path)) {
+                sendJson(ex, 200, museStudio.revealJobFileInExplorer(JsonUtil.str(readJsonBody(ex), "id", "")));
             } else if ("/studio/muse/api/viec".equals(path)) {
                 if ("POST".equals(method)) {
                     sendJson(ex, 200, museStudio.createJob(readJsonBody(ex)));

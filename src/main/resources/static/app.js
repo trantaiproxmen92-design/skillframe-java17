@@ -43,6 +43,42 @@ function previewRef(fileInput, previewId) {
   document.getElementById(previewId).innerHTML = `<img src="${url}" style="max-width:100%;max-height:140px;border-radius:8px" /><div style="margin-top:4px">${f.name}</div>`;
 }
 
+let imgViewMode = 'table';
+function setImgView(mode) {
+  imgViewMode = mode;
+  document.getElementById('btnViewTable')?.classList.toggle('active', mode === 'table');
+  document.getElementById('btnViewGrid')?.classList.toggle('active', mode === 'grid');
+  refreshAll();
+}
+
+async function retryFailedJobs() {
+  const jobs = await api('/studio/muse/api/viec?loai=anh&gioi_han=100');
+  for (const j of jobs) {
+    if (j.trang_thai === 'loi' || j.trang_thai === 'huy') {
+      await api('/studio/muse/api/viec/chay-lai', { method: 'POST', body: JSON.stringify({ id: j.id }) });
+    }
+  }
+  await refreshAll();
+}
+
+async function deleteFailedJobs() {
+  const jobs = await api('/studio/muse/api/viec?loai=anh&gioi_han=100');
+  for (const j of jobs) {
+    if (j.trang_thai === 'loi' || j.trang_thai === 'huy') {
+      await api('/studio/muse/api/viec?id=' + encodeURIComponent(j.id), { method: 'DELETE' });
+    }
+  }
+  await refreshAll();
+}
+
+async function clearAllImageJobs() {
+  const jobs = await api('/studio/muse/api/viec?loai=anh&gioi_han=100');
+  for (const j of jobs) {
+    await api('/studio/muse/api/viec?id=' + encodeURIComponent(j.id), { method: 'DELETE' });
+  }
+  await refreshAll();
+}
+
 function toggleView(containerId, mode) {
   const el = document.getElementById(containerId);
   el.className = mode === 'list' ? 'list' : 'job-grid';
@@ -108,18 +144,89 @@ async function refreshAll() {
   // Image & Video jobs
   document.getElementById('imgCount').textContent = imgJ.length;
   document.getElementById('imgBadge').textContent = imgJ.length + ' job';
-  document.getElementById('imgJobs').innerHTML = imgJ.map(j =>
-    `<div class="item"><div class="row" style="justify-content:space-between"><strong>${j.id}</strong><button class="chip-btn" onclick="deleteJob('${j.id}')">✕</button></div>
-     <div style="margin:4px 0"><span class="pill" style="padding:1px 7px">${j.ty_le}</span> <span style="color:#34d399">${j.trang_thai}</span></div>
-     <div style="color:#8a97ad">${j.prompt}</div></div>`
-  ).join('') || '<div style="color:#64748b;text-align:center;padding:24px">Chưa có job nào. Dán prompt ở trên rồi bấm Tạo ảnh.</div>';
+  const imgContainer = document.getElementById('imgJobs');
+  if (!imgJ.length) {
+    imgContainer.className = '';
+    imgContainer.innerHTML = '<div style="color:#64748b;text-align:center;padding:28px">Chưa có job nào. Dán prompt ở trên rồi bấm Tạo ảnh.</div>';
+  } else if (imgViewMode === 'table') {
+    imgContainer.className = '';
+    imgContainer.innerHTML = `<table class="job-table">
+      <thead><tr>
+        <th style="width:32px"><input type="checkbox" style="width:auto;margin:0" /></th>
+        <th style="width:44px">STT</th>
+        <th>TRẠNG THÁI</th>
+        <th>ẢNH</th>
+        <th>INFOR</th>
+        <th>NICK TẠO</th>
+        <th>TỆP</th>
+        <th>PROMPT</th>
+        <th style="text-align:right">THAO TÁC</th>
+      </tr></thead>
+      <tbody>${imgJ.map((j, idx) => {
+        const ts = j.xong_luc ? new Date(j.xong_luc).toLocaleString('vi-VN') : (j.tao_luc ? new Date(j.tao_luc).toLocaleString('vi-VN') : '');
+        const fname = (j.file || '').split(/[\\/]/).pop() || '—';
+        return `<tr>
+          <td><input type="checkbox" style="width:auto;margin:0" /></td>
+          <td>${imgJ.length - idx}</td>
+          <td>
+            <span class="pill ${j.trang_thai === 'xong' ? 'green' : (j.trang_thai === 'loi' ? 'dead' : '')}" style="padding:2px 9px">${j.trang_thai === 'xong' ? 'Xong' : j.trang_thai}</span>
+            <div style="color:#34d399;font-size:11px;margin-top:4px">${ts}</div>
+          </td>
+          <td>${j.thumb ? `<img class="thumb-sm" src="${j.thumb}" onclick="showImgLightbox('${j.thumb}','${j.id}')" />` : '<div class="thumb-sm" style="display:flex;align-items:center;justify-content:center;color:#64748b">…</div>'}</td>
+          <td><span class="pill" style="padding:2px 8px">${j.ty_le}</span> <span class="pill" style="padding:2px 8px;color:#38bdf8">Lần ${j.so_lan_thu || 0}/3</span></td>
+          <td><span class="pill mono" style="padding:2px 9px">👤 ${j.tk_ten || '—'}</span></td>
+          <td class="mono" style="font-size:11.5px;color:#cbd5e1;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fname}</td>
+          <td style="max-width:260px">
+            <div style="color:#e2e8f0">${j.prompt}</div>
+            ${j.loi ? `<div style="color:#f87171;font-size:11px;margin-top:3px">❌ ${j.loi}</div>` : ''}
+          </td>
+          <td style="text-align:right;white-space:nowrap">
+            ${j.tk_id ? `<button class="icon-act" title="Xem browser của ${j.tk_ten || 'nick'}" onclick="openMuseForAccount('${j.tk_id}','${j.thread_url || ''}')">🌐</button>` : ''}
+            <button class="icon-act" title="Chạy lại" onclick="retryJob('${j.id}')">↻</button>
+            <button class="icon-act" title="Xóa" onclick="deleteJob('${j.id}')">🗑</button>
+          </td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+  } else {
+    imgContainer.className = 'job-grid';
+    imgContainer.style.padding = '14px';
+    imgContainer.innerHTML = imgJ.map(j =>
+      `<div class="item">
+        <div class="row" style="justify-content:space-between"><strong>${j.id}</strong><button class="chip-btn" onclick="deleteJob('${j.id}')">✕</button></div>
+        <div style="margin:6px 0;display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+          <span class="pill" style="padding:1px 7px">${j.ty_le}</span>
+          <span class="pill ${j.trang_thai === 'xong' ? 'green' : (j.trang_thai === 'loi' ? 'dead' : '')}" style="padding:1px 7px">${j.trang_thai} (${j.tien_do || 0}%)</span>
+          ${j.tk_ten ? `<span class="pill mono" style="padding:1px 8px">👤 ${j.tk_ten}</span>` : ''}
+        </div>
+        ${j.thumb ? `<img src="${j.thumb}" style="width:100%;border-radius:8px;margin:6px 0;border:1px solid #1f2735" />` : ''}
+        <div style="color:#8a97ad;margin-top:4px">${j.prompt}</div>
+        ${j.loi ? `<div style="color:#f87171;margin-top:6px;font-size:12px">❌ ${j.loi}</div>` : ''}
+        ${(j.trang_thai === 'loi' || j.trang_thai === 'huy') ? `<div style="margin-top:8px"><button class="btn primary" style="padding:5px 12px;font-size:12px" onclick="retryJob('${j.id}')">↻ Chạy lại (Retry)</button></div>` : ''}
+      </div>`
+    ).join('');
+  }
 
   document.getElementById('vidCount').textContent = vidJ.length;
   document.getElementById('vidBadge').textContent = vidJ.length + ' job';
   document.getElementById('vidJobs').innerHTML = vidJ.map(j =>
-    `<div class="item"><div class="row" style="justify-content:space-between"><strong>${j.id}</strong><button class="chip-btn" onclick="deleteJob('${j.id}')">✕</button></div>
-     <div style="margin:4px 0"><span class="pill" style="padding:1px 7px">${j.ty_le} • ${j.giay}s</span> <span style="color:#34d399">${j.trang_thai}</span></div>
-     <div style="color:#8a97ad">${j.prompt}</div></div>`
+    `<div class="item">
+      <div class="row" style="justify-content:space-between"><strong>${j.id}</strong>
+        <div class="row">
+          ${j.tk_id ? `<button class="icon-act" title="Xem browser của ${j.tk_ten || 'nick'}" onclick="openMuseForAccount('${j.tk_id}','${j.thread_url || ''}')">🌐</button>` : ''}
+          <button class="icon-act" title="Chạy lại" onclick="retryJob('${j.id}')">↻</button>
+          <button class="icon-act" title="Xóa" onclick="deleteJob('${j.id}')">🗑</button>
+        </div>
+      </div>
+      <div style="margin:6px 0;display:flex;gap:5px;flex-wrap:wrap">
+        <span class="pill" style="padding:1px 7px">${j.ty_le} • ${j.giay}s</span>
+        <span class="pill ${j.trang_thai === 'xong' ? 'green' : (j.trang_thai === 'loi' ? 'dead' : '')}" style="padding:1px 7px">${j.trang_thai} (${j.tien_do || 0}%)</span>
+        ${j.tk_ten ? `<span class="pill mono" style="padding:1px 8px">👤 ${j.tk_ten}</span>` : ''}
+      </div>
+      ${j.thumb ? `<video src="${j.thumb}" controls muted style="width:100%;border-radius:8px;margin:6px 0;border:1px solid #1f2735"></video>` : ''}
+      <div style="color:#8a97ad">${j.prompt}</div>
+      ${j.loi ? `<div style="color:#f87171;font-size:12px;margin-top:4px">❌ ${j.loi}</div>` : ''}
+    </div>`
   ).join('') || '<div style="color:#64748b;text-align:center;padding:24px">Chưa có job nào. Dán prompt ở trên rồi bấm Tạo video.</div>';
 
   // Accounts table + 9 status pills
@@ -135,9 +242,11 @@ async function refreshAll() {
     `<div class="item row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
       <div><strong>#${idx + 1} ${a.ten}</strong> <span class="pill" style="padding:1px 7px">${a.kho}</span>
         <span class="pill ${a.trang_thai === 'LIVE' ? 'green' : 'dead'}" style="padding:1px 7px">${a.trang_thai}</span>
+        ${a.cdp_port ? `<span class="pill mono" style="padding:1px 7px">CDP :${a.cdp_port}</span>` : ''}
         <span style="color:#8a97ad;margin-left:6px">IP: <b style="color:#e2e8f0">${a.ip}</b> (${a.vung || 'LOCAL'}) • ${a.ghi_chu || 'Sẵn sàng'}</span>
       </div>
       <div class="row">
+        <button class="chip-btn" onclick="editAccount('${a.id}')">✎ Sửa</button>
         <button class="chip-btn" onclick="checkSingleProxy('${a.id}', this)">🌐 Kiểm IP / Proxy</button>
         <button class="chip-btn" onclick="openMuseForAccount('${a.id}')">↗ Mở Muse</button>
         <button class="chip-btn" onclick="deleteAccount('${a.id}')">✕ Bỏ nick</button>
@@ -155,25 +264,52 @@ async function refreshAll() {
     `<div class="item"><strong>${j.jobId}</strong> • ${j.status} (${j.speed}x)<div style="color:#8a97ad">${j.text}</div></div>`
   ).join('') || '<div class="item">Chưa có job giọng đọc.</div>';
 
-  // Live tasks
-  state.allTasks = [...imgJ, ...vidJ, ...vList.map(v => ({ id: v.jobId, loai: 'voice', buoc: v.status, tien_do: 100, prompt: v.text }))];
+  // Live tasks & summary
+  state.allTasks = [...imgJ, ...vidJ, ...vList.map(v => ({ id: v.jobId, loai: 'voice', buoc: v.status, tien_do: 100, prompt: v.text, trang_thai: 'xong' }))];
+  const imgDone = imgJ.filter(x => x.trang_thai === 'xong').length;
+  const vidDone = vidJ.filter(x => x.trang_thai === 'xong').length;
+  const totalDone = imgDone + vidDone + vList.length;
+  const pct = state.allTasks.length ? Math.round((totalDone * 100) / state.allTasks.length) : 100;
+  setTxt('liveSummaryTitle', `Hoàn tất ${imgDone} ảnh AI · ${vidDone} video clip · ${vList.length} bản thu giọng đọc`);
+  setTxt('liveDonePill', `✓ Đã xong ${totalDone} tư liệu`);
+  setTxt('chImgStat', `${imgJ.filter(x=>x.trang_thai==='chay').length} chạy · ${imgDone} xong`);
+  setTxt('chVidStat', `${vidJ.filter(x=>x.trang_thai==='chay').length} chạy · ${vidDone} xong`);
+  setTxt('chVocStat', `0 chạy · ${vList.length} xong`);
+  setTxt('livePct', pct + '%');
   renderTasks();
+  if (imgJ.length && imgJ[0].thumb && document.getElementById('taskPreviewTitle')?.textContent === '—') {
+    selectTaskPreview(imgJ[0]);
+  }
 
-  // Overview + 7-day bar chart
+  // Overview + 7-day bar chart (1:1 6173)
   document.getElementById('overviewKpis').innerHTML = `
-    <div class="kpi"><div style="color:#8a97ad">Tổng tư liệu</div><div class="val">${ov.counts?.total || 0}</div></div>
-    <div class="kpi"><div style="color:#8a97ad">Ảnh AI</div><div class="val">${ov.counts?.images || 0}</div></div>
-    <div class="kpi"><div style="color:#8a97ad">Video Clip</div><div class="val">${ov.counts?.videos || 0}</div></div>
-    <div class="kpi"><div style="color:#8a97ad">Tỷ lệ thành công</div><div class="val">${ov.successRate || 100}%</div></div>`;
+    <div class="kpi-card c-blue"><div class="kpi-label">TỔNG TƯ LIỆU</div><div class="kpi-num">${ov.counts?.total || 0}</div><div class="kpi-sub">Ảnh · Clip · Giọng hoàn tất</div></div>
+    <div class="kpi-card c-purple"><div class="kpi-label">ẢNH AI MUSE</div><div class="kpi-num">${ov.counts?.images || 0}</div><div class="kpi-sub">Ảnh 2K & tham chiếu @tag</div></div>
+    <div class="kpi-card c-green"><div class="kpi-label">VIDEO CLIP AI</div><div class="kpi-num">${ov.counts?.videos || 0}</div><div class="kpi-sub">Clip điện ảnh 5s–30s từ Prompt</div></div>
+    <div class="kpi-card c-amber"><div class="kpi-label">GIỌNG ĐỌC LOCAL & STUDIO</div><div class="kpi-num">${vList.length}</div><div class="kpi-sub">Piper Local Offline & 5 Engine</div></div>`;
+  setTxt('weekTotalPill', (ov.counts?.total || 0) + ' tư liệu');
   const maxDay = Math.max(1, ...(ov.days || []).map(d => d.so));
   document.getElementById('weekChart').innerHTML = (ov.days || []).map(d => {
-    const h = Math.max(8, Math.round((d.so / maxDay) * 120));
+    const h = Math.max(10, Math.round((d.so / maxDay) * 120));
     return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px">
-      <div style="font-size:11px;color:#93c5fd">${d.so}</div>
-      <div style="width:100%;max-width:34px;height:${h}px;background:#1d7bf5;border-radius:6px 6px 0 0"></div>
+      <div style="font-size:11.5px;color:#93c5fd;font-weight:600">${d.so}</div>
+      <div style="width:28px;height:124px;background:#0e1420;border-radius:8px;display:flex;align-items:flex-end;overflow:hidden;border:1px solid #1f2735">
+        <div style="width:100%;height:${h}px;background:linear-gradient(180deg,#38bdf8,#1d7bf5);border-radius:6px"></div>
+      </div>
       <div style="font-size:11px;color:#8a97ad">${d.nhan}</div></div>`;
   }).join('');
-  document.getElementById('overviewRaw').textContent = JSON.stringify(ov, null, 2);
+
+  document.getElementById('overviewRecent').innerHTML = (ov.recent || []).slice(0, 6).map(r =>
+    `<div class="kv-row"><span style="color:#8a97ad;min-width:60px">${r.loai === 'video' ? 'Video' : 'Ảnh AI'}</span><span style="flex:1;color:#e2e8f0;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.prompt}</span><span class="pill ${r.trang_thai==='xong'?'green':'dead'}" style="padding:1px 8px">${r.trang_thai==='xong'?'Xong':r.trang_thai}</span></div>`
+  ).join('') || '<div style="color:#64748b;padding:12px">Chưa có tư liệu nào.</div>';
+
+  setTxt('ovBannerSub', `${ov.readyAccounts || 0} / ${ov.accountCount || 0} nick sẵn sàng • ${ov.counts?.running || 0} đang chạy • MCP Bật`);
+  document.getElementById('overviewStatusKv').innerHTML = `
+    <div class="kv-row"><span style="color:var(--muted)">Bộ tạo ảnh / clip Muse</span><strong style="color:#34d399">Trực tuyến</strong></div>
+    <div class="kv-row"><span style="color:var(--muted)">Cổng MCP (Claude / Codex)</span><strong style="color:#38bdf8">127.0.0.1:${st.port}/mcp</strong></div>
+    <div class="kv-row"><span style="color:var(--muted)">Tỉ lệ hoàn thành</span><strong>${ov.successRate || 100}% (${ov.counts?.completed || 0}/${ov.counts?.total || 0})</strong></div>
+    <div class="kv-row"><span style="color:var(--muted)">Nick Muse sẵn sàng</span><strong>${ov.readyAccounts || 0} / ${ov.accountCount || 0}</strong></div>
+    <div class="kv-row"><span style="color:var(--muted)">Đang chạy / Đang chờ</span><strong>${ov.counts?.running || 0} chạy · ${ov.counts?.queued || 0} chờ</strong></div>`;
 
   // Skills & Projects
   state.skills = sk.skills || [];
@@ -193,11 +329,23 @@ function renderAssets() {
     <div class="kpi"><div style="color:#8a97ad">Sẵn sàng</div><div class="val">${state.assets.filter(a=>a.mo_ta).length}</div></div>
     <div class="kpi"><div style="color:#8a97ad">Cần bổ sung mô tả</div><div class="val">${state.assets.filter(a=>!a.mo_ta).length}</div></div>
     <div class="kpi"><div style="color:#8a97ad">Có ảnh</div><div class="val">${state.assets.filter(a=>(a.anh||[]).length>0).length}</div></div>`;
-  document.getElementById('assetList').innerHTML = list.map(a =>
-    `<div class="item"><div class="row" style="justify-content:space-between"><div><strong>${a.ten}</strong> <span class="tag-chip">${a.tag}</span> (${a.loai})</div>
-     <button class="chip-btn" onclick="deleteAsset('${a.id}')">Xóa</button></div>
-     <div style="color:#8a97ad;margin-top:4px">${a.mo_ta || ''}</div></div>`
-  ).join('');
+  document.getElementById('assetList').innerHTML = list.map(a => {
+    const imgs = a.anh || [];
+    const thumbHtml = imgs.length
+      ? `<div class="row" style="gap:6px;margin-bottom:8px;overflow-x:auto">${imgs.map(p => `<img src="/studio/muse/file?p=${encodeURIComponent(p)}" style="height:120px;border-radius:8px;border:1px solid #1f2735;object-fit:cover" />`).join('')}</div>`
+      : '';
+    return `<div class="item">
+      ${thumbHtml}
+      <div class="row" style="justify-content:space-between">
+        <div><strong>${a.ten}</strong> <span class="tag-chip">${a.tag}</span> <span class="pill" style="padding:1px 7px">${a.loai}</span></div>
+        <div class="row">
+          <button class="chip-btn" onclick="triggerAssetUpload('${a.id}')">🖼 Thêm ảnh (${imgs.length})</button>
+          <button class="chip-btn" onclick="deleteAsset('${a.id}')">Xóa</button>
+        </div>
+      </div>
+      <div style="color:#8a97ad;margin-top:6px">${a.mo_ta || ''}</div>
+    </div>`;
+  }).join('');
 }
 
 function filterTasks(kind, btn) {
@@ -207,19 +355,33 @@ function filterTasks(kind, btn) {
   renderTasks();
 }
 
+function selectTaskPreview(t) {
+  const media = document.getElementById('taskPreviewMedia');
+  if (t.thumb) {
+    media.innerHTML = `<img src="${t.thumb}" style="max-width:100%;max-height:320px;object-fit:contain;cursor:pointer" onclick="showImgLightbox('${t.thumb}','${t.id}')" />`;
+  } else {
+    media.innerHTML = `<div style="color:#8a97ad;padding:24px">${t.buoc || 'Chưa có ảnh'}</div>`;
+  }
+  document.getElementById('taskPreviewTitle').textContent = `[Tool] ${t.loai === 'video' ? 'Video' : 'Ảnh AI'} #${t.id}`;
+  document.getElementById('taskPreviewPct').textContent = (t.tien_do || 0) + '%';
+  document.getElementById('taskPreviewMeta').textContent = `Nick: ${t.tk_ten || '—'} • Tệp: ${t.file || '—'}`;
+  document.getElementById('taskPreviewPrompt').textContent = t.prompt || '—';
+}
+
 function renderTasks() {
   const list = state.allTasks.filter(t => state.taskFilter === 'all' || t.loai === state.taskFilter);
-  document.getElementById('liveTasks').innerHTML = list.map(t =>
-    `<div class="item" style="cursor:pointer" onclick='document.getElementById("taskPreview").textContent=JSON.stringify(${JSON.stringify(t)},null,2)'>
-      <strong>${t.id}</strong> (${t.loai}) • ${t.buoc} • ${t.tien_do}%<div style="color:#8a97ad">${t.prompt}</div></div>`
+  document.getElementById('liveTasks').innerHTML = list.map((t, i) =>
+    `<div class="item row" style="cursor:pointer;gap:10px" onclick='selectTaskPreview(state.allTasks[${i}])'>
+      <span class="pill ${t.trang_thai==='xong'?'green':(t.trang_thai==='loi'?'dead':'')}" style="padding:1px 8px;font-size:11px">${(t.trang_thai||'chay').toUpperCase()}</span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>[Tool] ${t.loai==='video'?'Video':'Ảnh AI'}</strong> — ${t.prompt}</span>
+    </div>`
   ).join('') || '<div class="item">Chưa có tác vụ nào.</div>';
 }
 
 async function submitMuseJob(loai) {
   const raw = document.getElementById(loai === 'anh' ? 'imgPrompt' : 'vidPrompt').value.trim();
   if (!raw) return alert('Nhập prompt trước.');
-  const mode = loai === 'anh' ? state.imgMode : state.vidMode;
-  const prompts = mode === 'batch' ? raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean) : [raw];
+  const prompts = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   for (const prompt of prompts) {
     await api('/studio/muse/api/viec', {
       method: 'POST',
@@ -240,11 +402,45 @@ async function deleteJob(id) { await api('/studio/muse/api/viec?id=' + encodeURI
 async function deleteAsset(id) { await api('/studio/muse/api/kho?id=' + encodeURIComponent(id), { method: 'DELETE' }); await refreshAll(); }
 async function deleteAccount(id) { await api('/studio/muse/api/tai-khoan?id=' + encodeURIComponent(id), { method: 'DELETE' }); await refreshAll(); }
 
+let pendingAssetImages = [];
+function previewAssetCreateImages(inp) {
+  pendingAssetImages = [];
+  const files = Array.from(inp.files || []);
+  const box = document.getElementById('astImgPreview');
+  if (!files.length) { box.textContent = '🖼 Bấm để chọn ảnh nhân vật (có thể chọn nhiều ảnh)'; return; }
+  box.innerHTML = '';
+  files.forEach(f => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      pendingAssetImages.push({ fileName: f.name, base64: fr.result });
+      const img = document.createElement('img');
+      img.src = fr.result;
+      img.style.cssText = 'height:72px;border-radius:6px;margin:3px;border:1px solid #1f2735;object-fit:cover';
+      box.appendChild(img);
+    };
+    fr.readAsDataURL(f);
+  });
+}
+
 async function saveAsset() {
-  await api('/studio/muse/api/kho', {
+  const saved = await api('/studio/muse/api/kho', {
     method: 'POST',
     body: JSON.stringify({ ten: document.getElementById('astName').value, tag: document.getElementById('astTag').value, loai: document.getElementById('astType').value, mo_ta: document.getElementById('astDesc').value })
   });
+  if (saved && saved.id && pendingAssetImages.length) {
+    for (const img of pendingAssetImages) {
+      await api('/studio/muse/api/kho/anh', {
+        method: 'POST',
+        body: JSON.stringify({ id: saved.id, fileName: img.fileName, base64: img.base64 })
+      });
+    }
+  }
+  pendingAssetImages = [];
+  document.getElementById('astName').value = '';
+  document.getElementById('astTag').value = '';
+  document.getElementById('astDesc').value = '';
+  document.getElementById('astImgFile').value = '';
+  document.getElementById('astImgPreview').textContent = '🖼 Bấm để chọn ảnh nhân vật (có thể chọn nhiều ảnh)';
   await refreshAll();
 }
 
@@ -284,10 +480,20 @@ async function loadLogs() {
 
 function renderLogs() {
   const q = (document.getElementById('logSearch')?.value || '').toLowerCase();
-  const lines = state.logs
-    .map(l => `[${new Date(l.ts).toLocaleTimeString()}] [${l.level}] [${l.group}] ${l.message}`)
-    .filter(line => !q || line.toLowerCase().includes(q));
-  document.getElementById('techLogs').textContent = lines.join('\n');
+  const lvl = document.getElementById('logLevelFilter')?.value || '';
+  const grp = document.getElementById('logGroupFilter')?.value || '';
+  const filtered = state.logs.filter(l => {
+    if (lvl && l.level !== lvl) return false;
+    if (grp && l.group !== grp) return false;
+    const line = `[${new Date(l.ts).toLocaleTimeString()}] [${l.level}] [${l.group}] ${l.message}`;
+    return !q || line.toLowerCase().includes(q);
+  });
+  const pill = document.getElementById('logCountPill');
+  if (pill) pill.textContent = filtered.length + ' dòng';
+  document.getElementById('techLogs').innerHTML = filtered.map(l => {
+    const t = new Date(l.ts).toLocaleTimeString();
+    return `<div class="log-line ${l.level}">${t} [${l.level.toLowerCase()}] [${l.group}] ${l.message}</div>`;
+  }).join('') || '<div style="color:#64748b">Chưa có nhật ký nào.</div>';
 }
 
 function copyLogs() { navigator.clipboard.writeText(document.getElementById('techLogs').textContent); alert('Đã sao chép log.'); }
@@ -412,11 +618,30 @@ function setZoom(delta) {
   if (lbl) lbl.textContent = Math.round(currentZoom * 100) + '%';
 }
 
+let editingAccId = null;
 function toggleInlineAddNick() {
+  editingAccId = null;
+  document.getElementById('mAccName').value = '';
+  document.getElementById('mAccPool').value = 'Kho gốc';
+  document.getElementById('mAccProxy').value = '';
+  document.getElementById('mAccCookie').value = '';
   const bar = document.getElementById('addAccBar');
   const show = bar.style.display === 'none';
   bar.style.display = show ? 'block' : 'none';
   if (show) document.getElementById('mAccName').focus();
+}
+
+async function editAccount(id) {
+  const accs = await api('/studio/muse/api/tai-khoan');
+  const a = accs.find(x => x.id === id);
+  if (!a) return;
+  editingAccId = id;
+  document.getElementById('mAccName').value = a.ten || '';
+  document.getElementById('mAccPool').value = a.kho || 'Kho gốc';
+  document.getElementById('mAccProxy').value = a.proxy || '';
+  document.getElementById('mAccCookie').value = a.cookie || '';
+  document.getElementById('addAccBar').style.display = 'block';
+  document.getElementById('mAccName').focus();
 }
 
 function showAccBanner(ok, text) {
@@ -442,10 +667,13 @@ async function submitAddNick(openMuse) {
   const kho = document.getElementById('mAccPool').value.trim() || 'Kho gốc';
   const proxy = document.getElementById('mAccProxy').value.trim();
   const cookie = document.getElementById('mAccCookie').value.trim();
+  const payload = { ten, kho, proxy, cookie };
+  if (editingAccId) payload.id = editingAccId;
   const acc = await api('/studio/muse/api/tai-khoan', {
     method: 'POST',
-    body: JSON.stringify({ ten, kho, proxy, cookie })
+    body: JSON.stringify(payload)
   });
+  editingAccId = null;
   document.getElementById('addAccBar').style.display = 'none';
   await refreshAll();
   if (acc && acc.id) {
@@ -457,9 +685,12 @@ async function submitAddNick(openMuse) {
   if (openMuse && acc && acc.id) await openMuseForAccount(acc.id);
 }
 
-async function openMuseForAccount(id) {
+async function openMuseForAccount(id, threadUrl) {
   showAccBanner(true, '⏳ Đang mở trình duyệt riêng kèm proxy cho nick...');
-  const res = await api('/studio/muse/api/tai-khoan/mo-muse', { method: 'POST', body: JSON.stringify({ id }) });
+  const res = await api('/studio/muse/api/tai-khoan/mo-muse', {
+    method: 'POST',
+    body: JSON.stringify({ id, url: threadUrl || 'https://muse.ai/thread/new' })
+  });
   if (res.ok) {
     showAccBanner(true, `🌐 Đã mở trình duyệt riêng cho ${res.account} • Proxy: ${res.proxy}`);
   } else {
@@ -480,4 +711,47 @@ async function checkSingleProxy(id, btn) {
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🌐 Kiểm IP / Proxy'; }
   }
+}
+
+setInterval(() => {
+  if (document.querySelector('#tab-tao-anh.active, #tab-tao-video.active, #tab-tien-do.active')) {
+    refreshAll();
+  }
+}, 2500);
+
+function triggerAssetUpload(assetId) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*';
+  inp.onchange = () => {
+    const f = inp.files[0];
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = async () => {
+      await api('/studio/muse/api/kho/anh', {
+        method: 'POST',
+        body: JSON.stringify({ id: assetId, fileName: f.name, base64: fr.result })
+      });
+      await refreshAll();
+    };
+    fr.readAsDataURL(f);
+  };
+  inp.click();
+}
+
+async function retryJob(id) {
+  await api('/studio/muse/api/viec/chay-lai', { method: 'POST', body: JSON.stringify({ id }) });
+  await refreshAll();
+}
+
+let currentLightboxJobId = null;
+function showImgLightbox(src, jobId) {
+  currentLightboxJobId = jobId;
+  document.getElementById('imgLightboxPic').src = src;
+  document.getElementById('imgLightbox').classList.add('open');
+}
+
+async function revealCurrentLightboxFile() {
+  if (!currentLightboxJobId) return;
+  await api('/studio/muse/api/viec/mo-thu-muc', { method: 'POST', body: JSON.stringify({ id: currentLightboxJobId }) });
 }

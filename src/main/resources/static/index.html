@@ -121,12 +121,17 @@
           <div class="out-toolbar">
             <div class="row">
               <span>Tổng: <b id="imgCount">0</b></span>
-              <button class="chip-btn" onclick="toggleView('imgJobs','list')">≡ Bảng</button>
-              <button class="chip-btn active" onclick="toggleView('imgJobs','grid')">⊞ Lưới</button>
+              <button class="chip-btn active" id="btnViewTable" onclick="setImgView('table')">≡ Bảng</button>
+              <button class="chip-btn" id="btnViewGrid" onclick="setImgView('grid')">⊞ Lưới</button>
+              <span class="mono" style="color:var(--muted);font-size:11.5px;margin-left:8px" id="outPathLabel"></span>
             </div>
-            <div class="mono" style="color:var(--muted);font-size:11.5px" id="outPathLabel"></div>
+            <div class="row">
+              <button class="chip-btn" onclick="retryFailedJobs()">↻ Chạy lại lỗi</button>
+              <button class="chip-btn" onclick="deleteFailedJobs()">🗑 Xoá dòng lỗi</button>
+              <button class="btn danger" style="padding:5px 12px;font-size:12px" onclick="clearAllImageJobs()">🗑 Xoá bảng</button>
+            </div>
           </div>
-          <div class="out-body"><div id="imgJobs" class="job-grid"></div></div>
+          <div class="out-body" style="padding:0;overflow-x:auto"><div id="imgJobs"></div></div>
         </section>
 
         <!-- 2. VIDEO TU PROMPT -->
@@ -220,7 +225,13 @@
               <label>Tag <input id="astTag" placeholder="@linh" /></label>
               <label>Loại <select id="astType"><option>Nhân vật</option><option>Sản phẩm</option><option>Trang phục</option><option>Bối cảnh</option><option>Đạo cụ</option><option>Logo</option><option>Khác</option></select></label>
               <label>Mô tả ngoại hình / chi tiết <textarea id="astDesc" rows="3"></textarea></label>
-              <button class="btn primary" onclick="saveAsset()">Lưu vào kho</button>
+              <label>Ảnh tham chiếu nhân vật
+                <div class="ref-drop" onclick="document.getElementById('astImgFile').click()" style="cursor:pointer;padding:12px">
+                  <div id="astImgPreview">🖼 Bấm để chọn ảnh nhân vật (có thể chọn nhiều ảnh)</div>
+                </div>
+                <input type="file" id="astImgFile" accept="image/*" multiple style="display:none" onchange="previewAssetCreateImages(this)" />
+              </label>
+              <button class="btn glow" onclick="saveAsset()">Lưu vào kho</button>
             </div>
             <div class="card">
               <div class="row" style="justify-content:space-between;margin-bottom:8px">
@@ -256,55 +267,162 @@
           </div>
         </section>
 
-        <!-- 5. TIEN DO TRUC TIEP -->
+        <!-- 5. TIEN DO TRUC TIEP (1:1 6173) -->
         <section id="tab-tien-do" class="panel">
-          <div class="row" style="margin-bottom:12px">
-            <button class="chip-btn active" onclick="filterTasks('all',this)">Tất cả</button>
-            <button class="chip-btn" onclick="filterTasks('anh',this)">01 Ảnh AI</button>
-            <button class="chip-btn" onclick="filterTasks('video',this)">02 Video Clip</button>
-            <button class="chip-btn" onclick="filterTasks('voice',this)">03 Giọng Đọc</button>
-          </div>
-          <div class="grid-2">
-            <div class="card">
-              <h2>Danh sách tác vụ trực tiếp</h2>
-              <div id="liveTasks" class="list"></div>
+          <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:14px">
+            <div>
+              <div class="eyebrow-pill">● THEO DÕI TRỰC TIẾP · TOOL & CỔNG MCP</div>
+              <h1 class="cfg-title" style="margin:0">Tiến độ tạo tư liệu trực tiếp</h1>
             </div>
+            <div class="row">
+              <button class="chip-btn" onclick="goTab('nhat-ky')">📄 Nhật ký kỹ thuật</button>
+              <button class="chip-btn" onclick="refreshAll()">↻ Làm mới</button>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1.15fr 0.85fr;gap:14px">
             <div class="card">
-              <h2>XEM TRƯỚC TƯ LIỆU (TOOL & MCP)</h2>
-              <pre id="taskPreview" class="log" style="min-height:260px">Chọn một tác vụ bên trái để xem chi tiết.</pre>
+              <div class="row" style="justify-content:space-between;margin-bottom:12px">
+                <strong id="liveSummaryTitle" style="font-size:14px">Hoàn tất 0 ảnh AI · 0 video clip</strong>
+                <span class="pill green" id="liveDonePill">✓ Đã xong 0 tư liệu</span>
+              </div>
+              <div class="grid-2" style="gap:8px;margin-bottom:12px">
+                <div class="item" style="cursor:pointer" onclick="filterTasks('anh',this)"><strong>🖼 Ảnh AI (Muse)</strong><div id="chImgStat" style="color:var(--muted);font-size:11.5px">0 chạy · 0 xong</div></div>
+                <div class="item" style="cursor:pointer" onclick="filterTasks('video',this)"><strong>🎬 Video Clip (Muse)</strong><div id="chVidStat" style="color:var(--muted);font-size:11.5px">0 chạy · 0 xong</div></div>
+                <div class="item" style="cursor:pointer" onclick="filterTasks('voice',this)"><strong>🎙 Giọng Đọc Local & 5 Engine</strong><div id="chVocStat" style="color:var(--muted);font-size:11.5px">0 chạy · 0 xong</div></div>
+                <div class="item" style="cursor:pointer" onclick="filterTasks('all',this)"><strong>⚡ Lệnh từ MCP (Claude/Codex)</strong><div style="color:var(--muted);font-size:11.5px">Sẵn sàng</div></div>
+              </div>
+              <div class="row" style="gap:16px;padding:12px;background:#0b0f17;border:1px solid var(--border);border-radius:10px;margin-bottom:12px">
+                <div class="ring"><b id="livePct">100%</b><span>hoàn tất</span></div>
+                <div style="flex:1">
+                  <div style="font-weight:600;margin-bottom:8px">Mọi tác vụ tạo Ảnh AI, Video Clip và Giọng Đọc đều hiển thị thời gian thực tại đây.</div>
+                  <div class="row">
+                    <button class="chip-btn" onclick="goTab('tao-anh')">+ Tạo ảnh</button>
+                    <button class="chip-btn" onclick="goTab('tao-video')">+ Tạo clip</button>
+                    <button class="chip-btn" onclick="goTab('giong-ai')">🎙 Phòng thu giọng</button>
+                  </div>
+                </div>
+              </div>
+              <div class="opt-label">DANH SÁCH TÁC VỤ TRỰC TIẾP (BẤM ĐỂ XEM TRƯỚC BÊN PHẢI)</div>
+              <div id="liveTasks" class="list" style="max-height:280px"></div>
+            </div>
+
+            <div class="card">
+              <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                <span class="opt-label" style="margin:0">XEM TRƯỚC TƯ LIỆU (TOOL & MCP)</span>
+                <span class="pill green">● TRỰC TIẾP</span>
+              </div>
+              <div id="taskPreviewMedia" style="background:#070a10;border:1px solid var(--border);border-radius:10px;min-height:260px;display:flex;align-items:center;justify-content:center;overflow:hidden;margin-bottom:10px">
+                <span style="color:var(--muted)">Chọn một tác vụ bên trái để xem ảnh.</span>
+              </div>
+              <div class="row" style="justify-content:space-between;margin-bottom:6px">
+                <strong id="taskPreviewTitle">—</strong>
+                <span style="color:#38bdf8;font-weight:700" id="taskPreviewPct"></span>
+              </div>
+              <div id="taskPreviewMeta" class="mono" style="font-size:11.5px;color:var(--muted);background:#0b0f17;border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:8px">—</div>
+              <div id="taskPreviewPrompt" style="font-size:12.5px;color:#e2e8f0;background:#0b0f17;border-left:3px solid var(--blue);padding:8px 10px;border-radius:6px">—</div>
             </div>
           </div>
         </section>
 
-        <!-- 6. TONG QUAN -->
+        <!-- 6. TONG QUAN HE THONG (1:1 6173) -->
         <section id="tab-tong-quan" class="panel">
+          <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:14px">
+            <div>
+              <div class="eyebrow-pill">● XƯỞNG VIDEO AI · TƯ LIỆU LẺ & MCP</div>
+              <h1 class="cfg-title" style="margin:0">Tổng quan hệ thống</h1>
+              <p class="cfg-sub" style="margin:4px 0 0">Theo dõi trực tiếp hiệu suất tạo Ảnh AI, Video Clip Muse, Giọng Đọc Local & 5 Engine và cổng kết nối MCP.</p>
+            </div>
+            <button class="btn glow" onclick="goTab('tien-do')">⚡ Tiến độ Tool & MCP</button>
+          </div>
+
           <div class="kpi-row" id="overviewKpis"></div>
+
           <div class="grid-2" style="margin-top:14px">
             <div class="card">
-              <h2>Nhịp độ tạo tư liệu 7 ngày qua</h2>
-              <div id="weekChart" style="display:flex;align-items:flex-end;gap:12px;height:160px;padding-top:16px"></div>
+              <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                <h2 style="margin:0">Nhịp độ tạo tư liệu 7 ngày qua</h2>
+                <span class="pill" id="weekTotalPill">0 tư liệu</span>
+              </div>
+              <div id="weekChart" style="display:flex;align-items:flex-end;gap:14px;height:170px;padding:12px 8px 4px"></div>
             </div>
             <div class="card">
-              <h2>Trạng thái Muse & MCP</h2>
-              <pre id="overviewRaw" class="log"></pre>
+              <div class="row" style="justify-content:space-between;margin-bottom:10px">
+                <h2 style="margin:0">Bàn phóng nhanh Tư liệu lẻ</h2>
+                <button class="chip-btn" onclick="goTab('tien-do')">Xem tiến độ</button>
+              </div>
+              <div class="grid-2" style="gap:10px">
+                <button class="launch-tile" onclick="goTab('tao-anh')"><strong>🖼 Tạo ảnh AI Muse ↗</strong><div style="color:var(--muted);font-size:11.5px;margin-top:4px">Sinh ảnh từ prompt & đồng bộ @tag</div></button>
+                <button class="launch-tile" onclick="goTab('tao-video')"><strong>🎬 Video từ Prompt ↗</strong><div style="color:var(--muted);font-size:11.5px;margin-top:4px">Sinh clip điện ảnh 5s–30s mượt</div></button>
+                <button class="launch-tile" onclick="goTab('giong-ai')"><strong>🎙 Phòng thu Giọng AI ↗</strong><div style="color:var(--muted);font-size:11.5px;margin-top:4px">Đọc Local Offline & 5 Engine</div></button>
+                <button class="launch-tile" onclick="goTab('kho-tag')"><strong>👤 Kho nhân vật @tag ↗</strong><div style="color:var(--muted);font-size:11.5px;margin-top:4px">Giữ đồng nhất nhân vật & bối cảnh</div></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:14px">
+            <div class="card">
+              <h2>Tư liệu vừa hoàn thành (Tool & MCP)</h2>
+              <div id="overviewRecent" class="list"></div>
+            </div>
+            <div class="card">
+              <div class="row" style="justify-content:space-between;margin-bottom:8px">
+                <h2 style="margin:0">Trạng thái Muse & MCP</h2>
+                <button class="chip-btn" onclick="goTab('cai-dat')">Nick Muse & Kết nối AI</button>
+              </div>
+              <div class="status-banner-green" style="margin:8px 0 12px;padding:12px 14px">
+                <strong><span class="dot" style="background:#34d399"></span>Cầu nối Muse & Giọng Local đang trực tuyến</strong>
+                <span id="ovBannerSub">1 nick sẵn sàng • MCP hoạt động</span>
+              </div>
+              <div id="overviewStatusKv"></div>
             </div>
           </div>
         </section>
 
-        <!-- 7. NHAT KY -->
+        <!-- 7. NHAT KY KY THUAT (1:1 6173) -->
         <section id="tab-nhat-ky" class="panel">
-          <div class="card">
-            <div class="row" style="justify-content:space-between;margin-bottom:10px;flex-wrap:wrap">
-              <h2 style="margin:0">Nhật ký kỹ thuật (SSE · Đã kết nối)</h2>
+          <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:14px">
+            <div>
+              <div class="eyebrow-pill">● HOẠT ĐỘNG CHUNG</div>
+              <h1 class="cfg-title" style="margin:0">Nhật ký hệ thống</h1>
+              <p class="cfg-sub" style="margin:4px 0 0">Theo dõi tiến độ, lỗi và prompt qua luồng sự kiện trực tiếp.</p>
+            </div>
+            <span class="pill" id="logCountPill">0 dòng</span>
+          </div>
+
+          <div class="card" style="margin-bottom:12px">
+            <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
               <div class="row">
-                <input id="logSearch" placeholder="Lọc log..." style="width:180px;margin:0" oninput="renderLogs()" />
-                <button class="btn" onclick="copyLogs()">Sao chép</button>
-                <button class="btn" onclick="downloadLogs()">↓ TXT</button>
-                <button class="btn primary" onclick="loadLogs()">Tải lại</button>
+                <strong>Nhật ký</strong>
+                <span class="pill green">SSE · Đã kết nối</span>
+              </div>
+              <div class="row">
+                <button class="chip-btn active">Terminal</button>
+                <button class="chip-btn" onclick="copyLogs()">Sao chép</button>
+                <button class="chip-btn" onclick="downloadLogs()">↓ TXT</button>
+                <button class="btn primary" style="padding:5px 12px" onclick="loadLogs()">↻ Làm mới</button>
               </div>
             </div>
-            <pre id="techLogs" class="log" style="max-height:520px"></pre>
+            <div class="row" style="flex-wrap:wrap">
+              <select id="logLevelFilter" style="width:160px;margin:0" onchange="renderLogs()">
+                <option value="">Mọi mức độ</option>
+                <option value="INFO">INFO</option>
+                <option value="WARN">WARN</option>
+                <option value="ERROR">ERROR</option>
+              </select>
+              <select id="logGroupFilter" style="width:180px;margin:0" onchange="renderLogs()">
+                <option value="">Mọi nhóm xử lý</option>
+                <option value="MUSE">MUSE</option>
+                <option value="PROXY">PROXY</option>
+                <option value="ACCOUNT">ACCOUNT</option>
+                <option value="BROWSER">BROWSER</option>
+                <option value="SYSTEM">SYSTEM</option>
+              </select>
+              <input id="logSearch" placeholder="Tìm nội dung, prompt hoặc mã job..." style="flex:1;margin:0" oninput="renderLogs()" />
+            </div>
           </div>
+
+          <div class="card" style="background:#070a10;min-height:380px;max-height:520px;overflow:auto" id="techLogs"></div>
         </section>
 
         <!-- 8. BAN DUNG & SKILLS FFMPEG -->
@@ -734,6 +852,17 @@
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- Image Lightbox with Hiện thư mục & Đóng -->
+  <div id="imgLightbox" class="modal-backdrop" onclick="if(event.target===this)this.classList.remove('open')">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;max-width:92vw">
+      <img id="imgLightboxPic" style="max-width:90vw;max-height:80vh;border-radius:12px;border:1px solid #334155;box-shadow:0 20px 60px rgba(0,0,0,.8)" />
+      <div class="row">
+        <button class="btn primary" onclick="revealCurrentLightboxFile()">📁 Hiện thư mục</button>
+        <button class="btn" onclick="document.getElementById('imgLightbox').classList.remove('open')">✕ Đóng</button>
+      </div>
     </div>
   </div>
 
